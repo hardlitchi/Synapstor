@@ -1,0 +1,31 @@
+{
+  "name": "@synapstor/plugin-example-runbook",
+  "version": "0.0.0",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "description": "プラグインの見本: runbook の kind、checklist 記法、runbook__list_steps ツール",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "type-check": "tsc -b"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@synapstor/core": "*",
+    "@synapstor/shared": "*"
+  },
+  "peerDependencies": {
+    "@synapstor/core": "*",
+    "@synapstor/shared": "*"
+  }
+}

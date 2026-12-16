@@ -1,0 +1,37 @@
+{
+  "name": "@synapstor/core",
+  "version": "0.0.0",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "description": "repository / サービス / ガバナンス / ミラー / プラグインホスト",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "type-check": "tsc -b"
+  },
+  "dependencies": {
+    "@synapstor/markdown-core": "*",
+    "@synapstor/shared": "*",
+    "diff": "^9.0.0",
+    "katex": "^0.19.1",
+    "zod": "^4.6.7"
+  },
+  "files": [
+    "dist",
+    "migrations"
+  ],
+  "optionalDependencies": {
+    "better-sqlite3": "^13.2.0"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0"
+  }
+}

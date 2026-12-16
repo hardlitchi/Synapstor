@@ -1,0 +1,138 @@
+# Synapstor を 1 コンテナで動かす。手順は docs/guide/docker.md。
+#
+#   cp .env.example .env    # SYNAPSTOR_HUMAN_NAME などを書く
+#   docker compose up -d
+#   docker compose logs synapstor    # 1 回限りのログイン URL が出る
+#
+# .env が無くても動く。値はシェルの環境変数からも渡せる（同じ名前ならシェルが .env に勝つ）:
+#   SYNAPSTOR_HUMAN_NAME=synaps docker compose up -d
+#
+# 公開するときは、TLS を終端するリバースプロキシ（nginx / Caddy）の後ろに置く。プロキシとの間が
+# 私設 LAN なら平文の HTTP でよく、インターネットを渡るなら serve 側も TLS + mTLS にする。
+# published port は ufw を素通りするので DOCKER-USER チェインで絞る（docs/guide/docker.md「ネットワーク」）。
+#
+# 1 インスタンスだけで動かすこと。SQLite と serve のメモリ上のログイン URL は複数台で共有できない
+# （scale や replicas を増やさない）。
+
+name: synapstor
+
+services:
+  synapstor:
+    build:
+      context: .
+      args:
+        # バックアップの名前（backups/pre-<版>.db）に使う。更新のたびに変えると分かりやすい
+        SYNAPSTOR_VERSION: ${SYNAPSTOR_VERSION:-dev}
+    image: synapstor:${SYNAPSTOR_VERSION:-dev}
+    # .env は任意。CI・systemd・シークレット管理など、ファイルを置かない環境では下の environment が
+    # シェルの環境変数を渡す（required: false は Docker Compose 2.24 以降）
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # シェル（または .env）の値をそのまま渡す。値の無い名前は渡さず、アプリの既定が使われる。
+      # アプリが読む名前はすべてここに並べる（config-env.test.ts が CONFIG_ENV_NAMES との一致を確かめる）
+      SYNAPSTOR_HUMAN_NAME:
+      SYNAPSTOR_PORT:
+      SYNAPSTOR_ALLOWED_HOSTS:
+      SYNAPSTOR_PUBLIC_URL:
+      SYNAPSTOR_TRUST_PROXY:
+      SYNAPSTOR_TLS_CERT:
+      SYNAPSTOR_TLS_KEY:
+      SYNAPSTOR_TLS_CLIENT_CA:
+      SYNAPSTOR_TLS_CLIENT_CN:
+      SYNAPSTOR_ALLOW_INSECURE_HTTP:
+      SYNAPSTOR_EXPOSE:
+      SYNAPSTOR_OAUTH_ENABLED:
+      SYNAPSTOR_OAUTH_REDIRECT_HOSTS:
+      SYNAPSTOR_OAUTH_ALLOW_LOOPBACK:
+      SYNAPSTOR_OAUTH_ACCESS_TOKEN_TTL_SEC:
+      SYNAPSTOR_OAUTH_REFRESH_TOKEN_TTL_SEC:
+      SYNAPSTOR_SESSION_MAX_AGE_DAYS:
+      SYNAPSTOR_MIRROR:
+      SYNAPSTOR_PROJECT_AUTO_CREATE:
+      SYNAPSTOR_MANUAL_SYNC:
+      SYNAPSTOR_LINK_CARDS:
+      SYNAPSTOR_LINK_CARDS_DENY_HOSTS:
+      SYNAPSTOR_RULES_REF:
+      SYNAPSTOR_MCP_TEXT_ONLY:
+      SYNAPSTOR_FILE_MAX_MB:
+      SYNAPSTOR_FILES_QUOTA_MB:
+      SYNAPSTOR_FILES_MIN_FREE_MB:
+      SYNAPSTOR_FILES_ALLOW_DOWNLOADS:
+      SYNAPSTOR_LOG_LEVEL:
+      SYNAPSTOR_DOWNLOAD_PASSWORD:
+      # 空なら main（無ければ origin/main）を配る。既定のブランチが master なら .env に master と書く
+      SYNAPSTOR_DOWNLOAD_REF:
+      SYNAPSTOR_EMBED_URL:
+      SYNAPSTOR_EMBED_MODEL:
+      SYNAPSTOR_EMBED_API_KEY:
+      SYNAPSTOR_EMBED_ALLOW_REMOTE:
+      SYNAPSTOR_EMBED_EXCLUDE_PATHS:
+      SYNAPSTOR_EMBED_EXCLUDE_TAGS:
+      SYNAPSTOR_EMBED_MAX_CHARS:
+      SYNAPSTOR_EMBED_DOC_PREFIX:
+      SYNAPSTOR_EMBED_QUERY_PREFIX:
+      # フォージ（GitHub・GitLab・Forgejo）の設定ファイル。トークンを含むので、下の /secrets に置いてパスだけを書く
+      SYNAPSTOR_FORGES_FILE:
+      SYNAPSTOR_FORGE_POLL_MINUTES:
+      # ソースのダウンロードが読む git のディレクトリ。下の volumes でホストの .git をここへ渡すので固定する
+      SYNAPSTOR_DOWNLOAD_GIT_DIR: /src.git
+      # コンテナの中の待ち受けと置き場は固定する（.env や環境変数で変えると ports や volume とずれるため）
+      SYNAPSTOR_HOST: 0.0.0.0
+      SYNAPSTOR_HOME: /data
+      SYNAPSTOR_CONFIG: /data/synapstor.config.json
+      SYNAPSTOR_TOKEN_FILE: /data/.human-token
+      # 外から見た待ち受け（下の ports のホスト側）。中は 0.0.0.0 なので、平文の http を外へ出していないかの
+      # 確認はこの値で行う（127.0.0.1 以外なら SYNAPSTOR_PUBLIC_URL の https か SYNAPSTOR_TLS_* が要る）
+      SYNAPSTOR_PUBLISHED_HOST: ${SYNAPSTOR_BIND:-127.0.0.1}
+    ports:
+      # 既定は 127.0.0.1（このホストからだけ）。リバースプロキシが同じ LAN の別ホストなら、そのプロキシから
+      # 届くこのホストの私設アドレス（例: 192.168.1.20）を SYNAPSTOR_BIND に書く。プロキシが別拠点で
+      # インターネットを渡るなら TLS + クライアント証明書（SYNAPSTOR_TLS_*）を必ず有効にし、ルーターと
+      # ファイアウォールでプロキシの IP だけに絞る（docs/guide/docker.md「プロキシが別拠点のとき」）
+      - "${SYNAPSTOR_BIND:-127.0.0.1}:${SYNAPSTOR_PORT:-7777}:${SYNAPSTOR_PORT:-7777}"
+    volumes:
+      # 既定は名前付きボリューム。ホストのディレクトリにしたければ SYNAPSTOR_DATA_DIR=./data
+      # （先に mkdir し、持ち主を 10001:10001 にしておく）
+      - "${SYNAPSTOR_DATA_DIR:-synapstor-data}:/data"
+      # TLS / mTLS の証明書と鍵（プロキシが別拠点のとき）。読み取り専用で渡し、
+      # .env には中身ではなく /tls/... のパスだけを書く。使わないなら空のディレクトリでよい
+      - "${SYNAPSTOR_TLS_DIR:-./tls}:/tls:ro"
+      # フォージの読み取り専用トークンを書いた設定ファイル（SYNAPSTOR_FORGES_FILE=/secrets/forges.json）。
+      # トークンを .env や DB に置かず、読み取り専用で渡す。使わないなら空のディレクトリでよい
+      - "${SYNAPSTOR_SECRETS_DIR:-./secrets}:/secrets:ro"
+      # ソース一式のダウンロード（/download、SYNAPSTOR_DOWNLOAD_PASSWORD を設定したときだけ使う）が読む .git。
+      # 作業ツリーではなく .git だけを渡すのは、.env や tls/ の鍵をコンテナから見えるところに置かないため。
+      # ZIP は git archive で作るので、中身はコミット済みのファイルだけになる
+      - "${SYNAPSTOR_SOURCE_GIT_DIR:-./.git}:/src.git:ro"
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 30s
+    # --- 締めつけ -------------------------------------------------------------------
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 256
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
+    healthcheck:
+      # slim には curl が無いので node で見る（/healthz は SELECT 1 まで流す。TLS のときは https）
+      test: ["CMD", "node", "/app/docker/healthcheck.mjs"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+
+volumes:
+  synapstor-data:

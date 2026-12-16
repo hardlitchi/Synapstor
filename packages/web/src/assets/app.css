@@ -1,0 +1,1036 @@
+/* ============================================================================
+ * アプリ共通のスタイル
+ * ----------------------------------------------------------------------------
+ * vellum frontend/src/assets/app.css からコピーして持っているもの（VELLUM.md）。
+ * vellum 固有の外枠（印刷・スライド・端末）は持ってこず、机の部品と
+ * 本文の組版（.prose）だけを残した。.prose の表・タスクリストなどは
+ * vellum では各部品の scoped にあったため、HTML を流し込む Synapstor では
+ * ここに足している（末尾「Synapstor で足したもの」）。
+ *
+ * 【このファイルの並び】
+ *   1. 画面の外枠（ヘッダー）            … 机の側
+ *   2. 一覧・メニューの部品              … 机の側
+ *   3. 紙（.sheet）と本文の組版（.prose）… 頁の側
+ *
+ * 3 だけがセリフです。1 と 2 はサンセリフのまま置いてください。
+ * ========================================================================== */
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+/* ============================================================================
+ * 1. 画面の外枠
+ * ========================================================================== */
+
+/** ヘッダー：全画面で共通の「ブランド名＋区切り＋見出し」の並び */
+.app-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-6);
+  border-bottom: var(--border-hairline) solid var(--color-rule-2);
+  background: var(--color-desk);
+  flex: none;
+}
+
+/** ヘッダーのブランド名（Vellum）。表題の声を使う数少ない場所のひとつです */
+.app-brand {
+  font-family: var(--font-display);
+  font-weight: var(--weight-display);
+  font-size: var(--doc-lg);
+  line-height: 1;
+  letter-spacing: -0.005em;
+}
+
+/** ヘッダー内の縦の区切り線 */
+.app-divider-v {
+  width: var(--size-hairline);
+  height: var(--size-icon);
+  background: var(--color-rule-2);
+  flex: none;
+}
+
+/** フッター */
+.app-footer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-6);
+  border-top: var(--border-hairline) solid var(--color-rule);
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+  flex: none;
+}
+
+/** 余白を押し広げるスペーサー（`<span class="spacer" />` として使います） */
+.spacer {
+  flex: 1;
+}
+
+/* ============================================================================
+ * 2. 一覧・メニューの部品（机の側）
+ * ========================================================================== */
+
+/**
+ * セクションの上に置く小さな見出し（デザイン用語では kicker）。
+ *
+ * **金は使いません。** 金は「選択」「主操作」「文書の罫」の 3 つだけのものです。
+ * ここで金を使うと、画面のどこを見ればいいか分からなくなります。
+ */
+.kicker {
+  font-family: var(--font-ui);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-ui-label);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+/**
+ * 版番号（r3）や英字の識別子を含む kicker。大文字にすると r3 が R3 になり、
+ * 画面とエージェントの出力（r<rev>）で表記が食い違うため、変換を止める。
+ */
+.kicker.no-caps {
+  text-transform: none;
+  letter-spacing: 0.04em;
+}
+
+/** サイドバー内で使う、ひとまわり小さい kicker */
+.kicker-sm {
+  font-family: var(--font-ui);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-ui-label);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+/**
+ * メニューやツリーの 1 行。
+ * `.sel` を付けると「選択中」の見た目（左端に金の縦線＋薄い金の地）。
+ *
+ * ホバーで行が動いたり浮いたりしません。色だけが変わります。
+ */
+.row-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  min-height: var(--size-control-sm);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  width: 100%;
+  text-align: left;
+  transition: background-color var(--dur-1) var(--ease-out);
+}
+.row-item:hover {
+  background: color-mix(in srgb, var(--color-ink) 5%, transparent);
+}
+.row-item.sel {
+  box-shadow: inset var(--border-thick) 0 0 var(--color-accent);
+  background: var(--color-accent-l);
+  font-weight: var(--weight-ui-label);
+}
+
+/**
+ * ノート一覧・提案一覧のカード。row-item より縦に厚く、下に罫線が入ります。
+ */
+.note-card {
+  cursor: pointer;
+  padding: var(--space-3);
+  border-bottom: var(--border-hairline) solid var(--color-rule);
+  transition: background-color var(--dur-1) var(--ease-out);
+}
+.note-card:hover {
+  background: color-mix(in srgb, var(--color-ink) 4%, transparent);
+}
+.note-card.sel {
+  background: var(--color-accent-l);
+  box-shadow: inset var(--border-thick) 0 0 var(--color-accent);
+}
+
+/** ポップオーバー（ヘッダーから下りてくるメニュー）。机の一段上です */
+.popover {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  z-index: 40;
+  padding: var(--space-1);
+  border: var(--border-hairline) solid var(--color-rule-2);
+  border-radius: var(--radius-md);
+  background: var(--color-desk-2);
+  box-shadow: var(--shadow-md);
+}
+
+/** `⌘K` のようなキーボードショートカットの表示 */
+.kbd {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-2xs);
+  padding: 1px var(--space-1);
+  color: var(--color-muted);
+  border: var(--border-hairline) solid var(--color-rule-2);
+  border-radius: var(--radius-sm);
+  white-space: nowrap;
+}
+
+/**
+ * 入っているか・切れているかを切り替える、小さな四角のボタン。
+ * さがすときの `.*` `Aa` のような、記号ひとつぶんの切り替えに使います。
+ *
+ * 入っているときだけ金にします。金は「いま選んでいるもの」の色なので、
+ * ここでの使いかたは design.md の 1 つめの用途にあたります。
+ */
+.toggle-chip {
+  min-width: var(--size-control-xs);
+  min-height: var(--size-control-xs);
+  padding: 0 var(--space-1);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  cursor: pointer;
+  border: var(--border-hairline) solid var(--color-rule-2);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-ink-2);
+  transition:
+    border-color var(--dur-1) var(--ease-out),
+    background-color var(--dur-1) var(--ease-out);
+}
+.toggle-chip:hover {
+  border-color: var(--color-control);
+}
+.toggle-chip.on {
+  border-color: var(--color-accent);
+  background: var(--color-accent-l);
+  color: var(--color-accent-d);
+}
+
+/* ============================================================================
+ * 3. 紙と本文の組版（頁の側）
+ * ----------------------------------------------------------------------------
+ * ここから下だけがセリフです。
+ * ========================================================================== */
+
+/**
+ * 紙。文書が載る面です。
+ *
+ * 縁は**線ではなく陰**で示します。線で囲うと「カード」になり、紙でなくなります。
+ * この面の色（--color-paper）を、サイドバーやダイアログに使わないでください。
+ */
+.sheet {
+  /* --design-paper はデザイン（decisions §42）の紙の色。置いた要素の中だけで効き、無ければ標準の紙 */
+  background: var(--design-paper, var(--color-paper));
+  box-shadow: var(--shadow-sheet);
+}
+
+/** 文書の 1 カラム幅。和文で 1 行 40 字前後になる幅で止めます */
+.doc-col {
+  width: min(var(--size-page), 100%);
+  margin: 0 auto;
+}
+
+/** 文書エリアの内側の余白 */
+.doc-pad {
+  padding: var(--space-10) var(--space-8) var(--space-8);
+}
+
+/**
+ * 読み物の本文。
+ *
+ * **両端揃え（justify）は使いません。** 和欧混植では行内に隙間のムラ
+ * （リバー）が出て、かえって読みにくくなります。
+ */
+.body-p {
+  font-family: var(--font-body);
+  font-size: var(--doc-base);
+  line-height: var(--leading-doc);
+  text-align: left;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+
+/**
+ * 文書の組版。この class の中だけがセリフになります。
+ * 文書本体（DocumentView）と読み物（GuideView）が付けます。
+ *
+ * `var(--design-*, 今の値)` はデザイン（decisions §42）の受け口。変数は .prose 要素の style に
+ * designToCssVars() の値だけが置かれ（セレクタや <style> は作らない）、無ければ右の標準の値が効く。
+ * 机（ヘッダー・木・ボタン・差分）はこの変数を読まない。
+ */
+.prose {
+  font-family: var(--design-body-font, var(--font-body));
+  font-size: var(--design-body-size, var(--doc-base));
+  line-height: var(--design-body-leading, var(--leading-doc));
+  color: var(--design-body-color, var(--color-ink));
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+/* 節見出しはセリフの 600。表題の Cormorant は使いません
+ * （Cormorant は文書タイトルだけのものです） */
+.prose h2,
+.prose h3,
+.prose h4,
+.prose h5,
+.prose h6 {
+  font-family: var(--design-heading-font, var(--design-body-font, var(--font-body)));
+  font-weight: var(--weight-doc-head);
+  font-feature-settings: 'palt' 1;
+  line-height: 1.4;
+  letter-spacing: 0;
+  color: var(--design-heading-color, var(--color-ink));
+}
+/* 本文を大きくするデザインで見出しが本文より小さくならないよう、本文の大きさの比で下限を取る（変数が無ければ 0 で今の値） */
+.prose h2 {
+  font-size: max(var(--doc-xl), calc(var(--design-body-size, 0px) * 1.5));
+  margin: var(--space-10) 0 var(--space-3);
+}
+.prose h3 {
+  font-size: max(var(--doc-lg), calc(var(--design-body-size, 0px) * 1.2));
+  margin: var(--space-8) 0 var(--space-2);
+}
+.prose h4 {
+  font-size: max(var(--doc-base), var(--design-body-size, 0px));
+  margin: var(--space-6) 0 var(--space-2);
+}
+.prose h5 {
+  font-size: var(--doc-sm);
+  margin: var(--space-4) 0 var(--space-2);
+}
+.prose h6 {
+  font-size: var(--text-xs);
+  margin: var(--space-3) 0 var(--space-1);
+  color: var(--color-muted);
+}
+/* 文書の先頭にいきなり見出しが来たときは、上の余白を詰めます */
+.prose > :first-child {
+  margin-top: 0;
+}
+
+.prose p {
+  margin: 0 0 var(--space-4);
+}
+
+.prose strong {
+  font-weight: var(--weight-doc-head);
+}
+
+/** 引用。写本の欄外注のように、金の縦罫を左に立てます */
+.prose blockquote {
+  margin: var(--space-6) 0;
+  padding: var(--space-1) 0 var(--space-1) var(--space-4);
+  border-left: var(--border-thick) solid var(--color-accent);
+  color: var(--color-ink-2);
+}
+.prose blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+/* GitHub Alert。markdown-core は GitHub と同じく div.markdown-alert で出す（引用の金の罫は使わない） */
+.prose .markdown-alert {
+  margin: var(--space-6) 0;
+  border-left: var(--border-marker-lg) solid var(--color-rule-2);
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
+  color: var(--color-ink-2);
+}
+.prose .markdown-alert > :last-child {
+  margin-bottom: 0;
+}
+.prose .markdown-alert-note {
+  border-left-color: var(--color-alert-note);
+  background-color: var(--color-alert-note-l);
+}
+.prose .markdown-alert-note .markdown-alert-title {
+  color: var(--color-alert-note);
+}
+.prose .markdown-alert-tip {
+  border-left-color: var(--color-alert-tip);
+  background-color: var(--color-alert-tip-l);
+}
+.prose .markdown-alert-tip .markdown-alert-title {
+  color: var(--color-alert-tip);
+}
+.prose .markdown-alert-important {
+  border-left-color: var(--color-alert-important);
+  background-color: var(--color-alert-important-l);
+}
+.prose .markdown-alert-important .markdown-alert-title {
+  color: var(--color-alert-important);
+}
+.prose .markdown-alert-warning {
+  border-left-color: var(--color-alert-warning);
+  background-color: var(--color-alert-warning-l);
+}
+.prose .markdown-alert-warning .markdown-alert-title {
+  color: var(--color-alert-warning);
+}
+.prose .markdown-alert-caution {
+  border-left-color: var(--color-alert-caution);
+  background-color: var(--color-alert-caution-l);
+}
+.prose .markdown-alert-caution .markdown-alert-title {
+  color: var(--color-alert-caution);
+}
+
+/** 章の変わり目。ページ幅いっぱいの線ではなく、中央の短い罫にします */
+.prose hr {
+  height: var(--size-hairline);
+  border: 0;
+  width: var(--size-skeleton);
+  margin: var(--space-10) auto;
+  background: var(--color-rule-2);
+}
+
+/** 文書内のリンク。金の下線で示します（文書の罫は金を使ってよい場所です）。下線はデザインでも変えない（リンクを本文に溶かして隠せないように） */
+.prose a {
+  color: var(--design-link-color, var(--color-ink));
+  border-bottom: var(--border-hairline) solid var(--color-accent);
+  transition: background-color var(--dur-1) var(--ease-out);
+}
+.prose a:hover {
+  color: var(--design-link-color, var(--color-ink));
+  text-decoration: none;
+  background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+}
+
+/** 文中のコード。紙の上の凹みです */
+.prose code {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  padding: 1px var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--color-paper-2);
+  border: var(--border-hairline) solid var(--color-rule);
+}
+.prose pre {
+  font-family: var(--font-mono);
+  font-size: var(--doc-sm);
+  line-height: 1.7;
+  padding: var(--space-4);
+  margin: var(--space-6) 0;
+  overflow-x: auto;
+  border-radius: var(--radius-md);
+  background: var(--color-paper-2);
+  border: var(--border-hairline) solid var(--color-rule);
+}
+.prose pre code {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: inherit;
+}
+
+.prose ul,
+.prose ol {
+  margin: 0 0 var(--space-4);
+  padding-left: var(--space-6);
+}
+.prose li {
+  margin-bottom: var(--space-2);
+}
+/* 入れ子の箇条書きは項目の続きとして詰める（外側と同じ下の余白を取ると、段落の切れ目に見える） */
+.prose li > ul,
+.prose li > ol {
+  margin: var(--space-2) 0 0;
+}
+/* 空行で区切った（loose な）箇条書きは項目ごとに段落になる。段落の下の余白は li の余白に任せる */
+.prose li > p {
+  margin-bottom: var(--space-2);
+}
+.prose li::marker {
+  color: var(--color-muted);
+}
+
+@media (max-width: 1040px) {
+  .doc-pad {
+    padding: var(--space-6) var(--space-4);
+  }
+}
+
+/* ============================================================================
+ * Synapstor で足したもの（.prose の中に HTML として流し込まれる要素）
+ * ----------------------------------------------------------------------------
+ * vellum は表やタスクリストを Vue 部品で描いていたので、組版がその部品の
+ * scoped にあった。Synapstor は Markdown を HTML にして流し込むため、
+ * 同じ見た目をここで .prose の子孫として当てる。
+ * ========================================================================== */
+
+/** 表。罫は横だけ（縦罫を引くと「表計算」に見え、文書の声から外れる） */
+.prose table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  margin: var(--space-6) 0;
+  /* 本文の大きさに付いていく（14 / 16.5。デザインが無ければ --doc-sm と同じ 14px） */
+  font-size: calc(var(--design-body-size, var(--doc-base)) * 0.8485);
+  line-height: var(--leading-ui);
+  font-variant-numeric: tabular-nums;
+}
+.prose th,
+.prose td {
+  padding: var(--design-table-cell-padding, var(--space-2) var(--space-3));
+  border-bottom: var(--border-hairline) solid var(--design-table-rule, var(--color-rule));
+  text-align: left;
+  vertical-align: top;
+}
+.prose th {
+  font-weight: var(--weight-doc-head);
+  color: var(--design-table-head-color, inherit);
+  background: var(--design-table-head-bg, transparent);
+  border-bottom-color: var(--design-table-rule, var(--color-rule-2));
+  white-space: nowrap;
+}
+/* 縞（デザインの table.stripe）。変数が無ければ透明で、今までどおり縞は無い */
+.prose tbody tr:nth-child(even) > td {
+  background: var(--design-table-stripe, transparent);
+}
+/* 絞り込み中は縞を消す（隠した行も nth-child に数えられ、見えている行の縞が崩れるため。decisions §43） */
+.prose table.table-tools-filtering tbody tr:nth-child(even) > td {
+  background: var(--design-block-bg, transparent);
+}
+
+/** 表と段落の型（decisions §43）。変数は render/blockStyles.ts が table・p の要素にだけ置く。
+ * 宣言はすべて変数が無ければ何もしない値にする（本文の生 HTML が md-styled だけを書いても枠や地は出ない） */
+.prose table.md-styled {
+  color: var(--design-block-color, inherit);
+}
+.prose table.md-styled td {
+  background: var(--design-block-bg, transparent);
+}
+.prose p.md-styled {
+  color: var(--design-block-color, inherit);
+  background: var(--design-block-bg, transparent);
+  padding: var(--design-block-padding, 0);
+  border-radius: var(--radius-md);
+}
+/* 列の揃えは markdown-core がセルの style（text-align だけ。useSanitize が他を落とす）で出すので、
+ * 上の text-align: left より強く効く。ここで書き直す必要はない */
+
+/** 表の並べ替え・絞り込み（decisions §41。render/tableControls.ts と書き出しの script が作る部品）。
+ * 道具は机の声（--font-ui）で静かに置き、金は使わない（design.md の金の 4 用途の外）。
+ * `.prose` の下に書くのは、exportCssSelector がこの規則を書き出す HTML にも持っていくため（二重に書かない） */
+.prose .table-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-6) 0 0;
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  line-height: var(--leading-ui);
+  color: var(--color-muted);
+}
+.prose .table-tools-note + table {
+  margin-top: var(--space-2);
+}
+.prose .table-tools-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.prose .table-tools-panel[hidden] {
+  display: none;
+}
+.prose .table-tools button {
+  min-height: var(--size-control-sm);
+  padding: 0 var(--space-2);
+  border: var(--border-hairline) solid var(--color-rule-2);
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-ink-2);
+  font: inherit;
+  cursor: pointer;
+}
+.prose .table-tools button[aria-expanded='true'] {
+  color: var(--color-ink);
+  border-color: var(--color-ink-2);
+}
+.prose .table-tools button:disabled {
+  color: var(--color-muted);
+  border-color: var(--color-rule);
+  cursor: default;
+}
+.prose .table-tools-search {
+  width: var(--size-menu);
+  max-width: 100%;
+  min-height: var(--size-control-sm);
+  padding: 0 var(--space-2);
+  border: var(--border-hairline) solid var(--color-rule-2);
+  border-radius: var(--radius-md);
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--text-sm);
+}
+.prose .table-tools-count {
+  font-variant-numeric: tabular-nums;
+}
+/* 編集プレビューの「この表の見た目」「この段落の見た目」（decisions §43、render/blockStyleControls.ts）。
+ * 表の道具と同じ顔（.table-tools）に載せ、型の見本の色だけを足す */
+.prose .table-tools-look + .table-tools {
+  margin-top: var(--space-2);
+}
+.prose .table-tools-look + table,
+.prose .table-tools-look + p {
+  margin-top: var(--space-2);
+}
+.prose .table-tools-look-option {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.prose .table-tools-look-option[aria-pressed='true'] {
+  color: var(--color-ink);
+  border: 2px solid var(--color-ink);
+}
+.prose .table-tools-look-swatch {
+  display: inline-block;
+  width: 1.4em;
+  height: 1em;
+  border: var(--border-hairline) solid var(--color-rule-2);
+  border-top: 4px solid var(--color-rule-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-paper);
+}
+.prose .table-tools-look-manage {
+  border-style: dashed;
+}
+.prose p.table-tools-look-selected {
+  outline: var(--border-hairline) dashed var(--color-ink-2);
+  outline-offset: var(--space-1);
+}
+/* 開いている表の見出しは、セルいっぱいを押せる範囲にする（余白はボタンの中に移す） */
+.prose table.table-sortable th {
+  padding: 0;
+}
+.prose .table-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  width: 100%;
+  min-height: var(--size-control);
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  /* iOS・Android の押した瞬間の青い塗りを出さない（向きの印 ▲▼ で押したことは分かる） */
+  -webkit-tap-highlight-color: transparent;
+}
+.prose th[style*='right'] .table-sort {
+  justify-content: flex-end;
+}
+.prose th[style*='center'] .table-sort {
+  justify-content: center;
+}
+.prose .table-sort-mark-only {
+  width: auto;
+}
+.prose .table-sort-mark {
+  color: var(--color-muted);
+  font-size: var(--text-2xs);
+}
+.prose th[aria-sort] .table-sort-mark {
+  color: var(--color-ink);
+}
+/* 指で触る画面は押しどころを 44px にし、入力欄は 16px 以上にする（iOS の Safari は小さい入力欄で拡大する） */
+@media (pointer: coarse) {
+  .prose .table-tools button,
+  .prose .table-tools-search,
+  .prose .table-sort {
+    min-height: var(--size-tap);
+  }
+  .prose .table-tools-search {
+    font-size: var(--doc-base);
+  }
+}
+@media (max-width: 720px) {
+  .prose .table-tools-search {
+    flex: 1 1 100%;
+    width: auto;
+    font-size: var(--doc-base);
+  }
+}
+/* 絞り込み・並べ替えの注記は紙にだけ出す（紙だけを見た人が、行が欠けている・並べ替えてあると分かるように） */
+.prose .table-tools-note {
+  display: none;
+}
+/* 紙には道具を出さない（並べた順・絞り込んだ行はそのまま紙に出る） */
+@media print {
+  .prose .table-tools,
+  .prose .table-sort-mark {
+    display: none;
+  }
+  /* 紙の色はインクの無駄なので印刷では白に戻す。表の見出し行の地と縞は読む助けなので、ブラウザが省かないように残す */
+  .prose {
+    background: var(--color-print-paper);
+  }
+  .prose th,
+  .prose tbody tr:nth-child(even) > td,
+  .prose table.md-styled td,
+  .prose p.md-styled {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .prose .table-tools-note:not(:empty) {
+    display: block;
+    margin: var(--space-4) 0 0;
+    font-family: var(--font-ui);
+    font-size: var(--text-xs);
+  }
+}
+
+/** タスクリスト。チェックは読み取り専用（押しても保存されないため disabled で出す） */
+.prose li.task-list-item {
+  list-style: none;
+  margin-left: calc(-1 * var(--space-6));
+}
+/* タスクの下の入れ子は、チェックの幅だけ字下げを戻す（項目の文字と揃える） */
+.prose li.task-list-item > ul,
+.prose li.task-list-item > ol {
+  padding-left: calc(var(--space-6) + var(--space-4));
+}
+.prose li.task-list-item input {
+  margin: 0 var(--space-2) 0 0;
+  accent-color: var(--color-accent-d);
+  vertical-align: -1px;
+}
+
+.prose img {
+  max-width: 100%;
+  height: auto;
+}
+
+.prose .markdown-alert-title {
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-ui-strong);
+  margin: 0 0 var(--space-1);
+}
+
+/** 別の origin の画像の代わり（CSP で読み込まれないので、理由と行き先だけを小さく出す） */
+.prose .image-external {
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+
+/**
+ * リンクカード（decisions §48）。URL だけの段落を、線で囲った枠にする（塗らない・陰を付けない）。
+ * 題名はリンクと同じく金の下線でなく文字だけを墨で、サイト名とホスト名は小さく静かに。ホスト名は必ず出す（行き先が分かるように）。
+ */
+.prose p.md-card {
+  margin-block: var(--space-3);
+}
+.prose a.link-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: var(--size-tap);
+  max-width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-hairline) solid var(--color-rule-2);
+  border-radius: var(--radius-md);
+  color: var(--design-body-color, var(--color-ink));
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.prose a.link-card:hover {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 6%, transparent);
+}
+.prose .link-card-site,
+.prose .link-card-host {
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+.prose .link-card-title {
+  font-weight: 600;
+  color: var(--design-link-color, var(--color-ink));
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.prose .link-card-desc {
+  font-size: 0.9em;
+  color: var(--color-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.prose .link-card-url {
+  display: none;
+}
+/* 画像（サーバーの置き場から配るもの）。ページの画像は横長に切り抜き、投稿の写真は 2 列に並べる */
+.prose .link-card-media {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  margin: calc(var(--space-2) * -1) calc(var(--space-3) * -1) var(--space-1);
+  overflow: hidden;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+.prose .link-card-media img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 260px;
+  object-fit: cover;
+  aspect-ratio: 1.91 / 1;
+  margin: 0;
+  border-radius: 0;
+}
+.prose .link-card-media-grid {
+  margin: var(--space-1) 0 0;
+  border-radius: var(--radius-md);
+}
+.prose .link-card-media-2,
+.prose .link-card-media-3,
+.prose .link-card-media-4 {
+  grid-template-columns: 1fr 1fr;
+}
+.prose .link-card-media-grid img {
+  aspect-ratio: 4 / 3;
+}
+.prose .link-card-media-1 img {
+  aspect-ratio: auto;
+  max-height: 360px;
+}
+.prose .link-card-media-3 img:first-child {
+  grid-row: span 2;
+  aspect-ratio: auto;
+  height: 100%;
+}
+/* 動画の表紙に重ねる印。押すとカードのリンクで元のサイトへ行く（ここでは再生しない） */
+.prose .link-card-play {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  width: var(--size-tap);
+  height: var(--size-tap);
+  border-radius: var(--radius-round);
+  background: color-mix(in srgb, var(--color-ink) 70%, transparent);
+  color: var(--color-paper);
+  font-size: var(--text-sm);
+  pointer-events: none;
+}
+@media print {
+  .prose .link-card-play {
+    display: none;
+  }
+}
+/*
+ * その場で再生するプレーヤー（X の動画・YouTube、§48 の 2026-12-08 の追記）。<a> の中に操作できる部品は置けないので
+ * リンクの外（YouTube は上、X は下）に置き、継ぎ目の線と角を消して 1 枚のカードに見せる
+ */
+.prose p.link-card-has-player {
+  display: flex;
+  flex-direction: column;
+}
+.prose .link-card-player {
+  margin: 0;
+  border: var(--border-hairline) solid var(--color-rule-2);
+}
+.prose .link-card-player-before {
+  border-bottom: 0;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+.prose .link-card-player-after {
+  border-top: 0;
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+  padding: 0 var(--space-3) var(--space-2);
+}
+.prose a.link-card.link-card-joined-top {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.prose a.link-card.link-card-joined-bottom {
+  border-bottom: 0;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.prose .link-card-media video {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 360px;
+  aspect-ratio: 4 / 3;
+  background: var(--color-ink);
+  object-fit: contain;
+}
+.prose .link-card-media-1 video {
+  aspect-ratio: auto;
+}
+.prose .link-card-media-3 video:first-child {
+  grid-row: span 2;
+  aspect-ratio: auto;
+  height: 100%;
+}
+.prose .link-card-youtube {
+  display: block;
+  aspect-ratio: 16 / 9;
+  background: var(--color-ink);
+}
+.prose .link-card-youtube-start {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.prose .link-card-youtube-start img {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  aspect-ratio: auto;
+  object-fit: cover;
+}
+.prose .link-card-youtube-start:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+.prose .link-card-youtube iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+@media (max-width: 480px) {
+  .prose .link-card-desc {
+    -webkit-line-clamp: 1;
+  }
+}
+@media print {
+  .prose .link-card-url {
+    display: block;
+    font-family: var(--font-ui);
+    font-size: var(--text-xs);
+    color: var(--color-muted);
+  }
+}
+
+/** 添付へのリンクに添える種類と大きさ。リンクの文字より小さく静かに */
+.prose .file-link-meta {
+  margin-left: var(--space-1);
+  font-family: var(--font-ui);
+  font-size: var(--text-2xs);
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+
+/** 図の差し込み口。描画部品が載るまでは原文を等幅で見せる（文字が消える時間を作らない） */
+.prose pre.mermaid {
+  white-space: pre-wrap;
+}
+
+/** まだ無いノードへのリンク。行き先が無いことを点線と薄い文字で示す（金の実線はたどれるリンクだけ） */
+.prose a.link-missing {
+  color: var(--color-muted);
+  border-bottom-style: dashed;
+  border-bottom-color: var(--color-rule-2);
+  cursor: help;
+}
+.prose a.link-missing:hover {
+  background: none;
+}
+
+/** 脚注。参照は上付きの小さな番号、本文は文書の末尾に細い罫で区切って小さく置く */
+.prose sup {
+  font-size: 0.72em;
+  line-height: 0;
+}
+.prose a.footnote-ref {
+  border-bottom: 0;
+  padding: 0 1px;
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-accent-d);
+}
+.prose a.footnote-ref::before {
+  content: '[';
+}
+.prose a.footnote-ref::after {
+  content: ']';
+}
+.prose section.footnotes {
+  margin-top: var(--space-10);
+  padding-top: var(--space-4);
+  border-top: var(--border-hairline) solid var(--color-rule);
+  font-size: var(--doc-sm);
+  color: var(--color-ink-2);
+}
+.prose section.footnotes ol {
+  margin-bottom: 0;
+}
+.prose section.footnotes li {
+  margin-bottom: var(--space-1);
+}
+.prose section.footnotes li p {
+  margin: 0;
+}
+.prose a.footnote-backref {
+  border-bottom: 0;
+  margin-left: var(--space-1);
+  font-family: var(--font-ui);
+  color: var(--color-muted);
+}
+/* 目次から見出しへ飛んだとき、見出しが本文欄の上端に貼り付かないよう少し余白を残す */
+.prose :is(h1, h2, h3, h4, h5, h6)[id] {
+  scroll-margin-top: var(--space-6);
+}
+/* 脚注へ飛んだとき、その行がヘッダーの下に隠れないよう少し下で止める */
+.prose section.footnotes li,
+.prose a.footnote-ref {
+  scroll-margin-top: var(--space-12);
+}
+.prose section.footnotes li:target {
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+  border-radius: var(--radius-sm);
+}
+
+/** 効かせなかった生の HTML（markdown-core の既定）。原文として見せる */
+.prose pre.md-raw-html {
+  white-space: pre-wrap;
+}
+
+@media (max-width: 720px) {
+  .prose {
+    font-size: var(--doc-sm);
+  }
+  .prose h2 {
+    font-size: var(--doc-lg);
+    margin-top: var(--space-8);
+  }
+  .prose h3 {
+    font-size: var(--doc-base);
+  }
+  /* 狭い画面では表のセルを折り返さず、表だけを横に送る（.prose table は overflow-x: auto）。
+   * 折り返すと「接続トー / クン」やコードの途中で切れ、1 列が 1 文字幅まで痩せて読めなくなるため */
+  .prose th,
+  .prose td {
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+}

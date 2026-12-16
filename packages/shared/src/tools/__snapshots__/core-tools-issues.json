@@ -1,0 +1,191 @@
+{
+  "archive_node": {
+    "empty": [
+      "ref: Invalid input: expected string, received undefined",
+      "base_rev: Invalid input: expected number, received undefined",
+      "reason: Invalid input: expected string, received undefined"
+    ],
+    "wrong_types": [
+      "ref: Invalid input: expected string, received object",
+      "base_rev: Invalid input: expected number, received object",
+      "reason: Invalid input: expected string, received object",
+      "idempotency_key: Invalid input: expected string, received object"
+    ]
+  },
+  "attach_file": {
+    "empty": [
+      "name: Invalid input: expected string, received undefined"
+    ],
+    "wrong_types": [
+      "name: Invalid input: expected string, received object",
+      "content: Invalid input: expected string, received object",
+      "encoding: Invalid option: expected one of \"text\"|\"base64\"",
+      "from_file_id: Invalid input: expected string, received object",
+      "idempotency_key: Invalid input: expected string, received object"
+    ]
+  },
+  "claim_task": {
+    "empty": [
+      "ref: Invalid input: expected string, received undefined"
+    ],
+    "wrong_types": [
+      "ref: Invalid input: expected string, received object",
+      "session_id: Invalid input: expected string, received object",
+      "lease_minutes: Invalid input: expected number, received object",
+      "reason: Invalid input: expected string, received object"
+    ]
+  },
+  "create_node": {
+    "empty": "ok",
+    "wrong_types": [
+      "path: Invalid input: expected string, received object",
+      "kind: Invalid input: expected string, received object",
+      "tldr: Invalid input: expected string, received object",
+      "body: Invalid input: expected string, received object",
+      "from_template: Invalid input: expected string, received object",
+      "title: Invalid input: expected string, received object",
+      "tags: Invalid input: expected array, received object",
+      "status: Invalid option: expected one of \"draft\"|\"active\"",
+      "depends_on: Invalid input: expected array, received object",
+      "supersedes: Invalid input: expected array, received object",
+      "refs: Invalid input: expected array, received object",
+      "repos: Invalid input: expected array, received object",
+      "claim: Invalid input: expected boolean, received object",
+      "lease_minutes: Invalid input: expected number, received object",
+      "idempotency_key: Invalid input: expected string, received object"
+    ]
+  },
+  "describe_schema": {
+    "empty": "ok",
+    "wrong_types": [
+      "kind: Invalid input: expected string, received object"
+    ]
+  },
+  "fetch_attachment": {
+    "empty": [
+      "id: Invalid input: expected string, received undefined"
+    ],
+    "wrong_types": [
+      "id: Invalid input: expected string, received object"
+    ]
+  },
+  "fetch_node": {
+    "empty": [
+      "ref: Invalid input: expected string, received undefined"
+    ],
+    "wrong_types": [
+      "ref: Invalid input: expected string, received object",
+      "outline_only: Invalid input: expected boolean, received object",
+      "sections: Invalid input: expected array, received object",
+      "max_chars: Invalid input: expected number, received object",
+      "offset: Invalid input: expected number, received object",
+      "rev: Invalid input: expected number, received object",
+      "collapse_blocks: Invalid input: expected boolean, received object",
+      "include: Invalid input: expected array, received object"
+    ]
+  },
+  "get_graph": {
+    "empty": "ok",
+    "wrong_types": [
+      "ref: Invalid input: expected string, received object",
+      "depth: Invalid input: expected number, received object",
+      "direction: Invalid option: expected one of \"out\"|\"in\"|\"both\"",
+      "types: Invalid input: expected array, received object",
+      "kind: Invalid input: expected string, received object",
+      "tags: Invalid input: expected array, received object",
+      "path_prefix: Invalid input: expected string, received object",
+      "limit: Invalid input: expected number, received object"
+    ]
+  },
+  "list_revisions": {
+    "empty": [
+      "ref: Invalid input: expected string, received undefined"
+    ],
+    "wrong_types": [
+      "ref: Invalid input: expected string, received object",
+      "state: Invalid option: expected one of \"applied\"|\"proposed\"|\"rejected\"|\"conflicted\"",
+      "before_rev: Invalid input: expected number, received object",
+      "limit: Invalid input: expected number, received object",
+      "diff_from: Invalid input: expected number, received object",
+      "diff_to: Invalid input: expected number, received object"
+    ]
+  },
+  "propose_mutation": {
+    "empty": [
+      "ref: Invalid input: expected string, received undefined",
+      "base_rev: Invalid input: expected number, received undefined",
+      "reason: Invalid input: expected string, received undefined"
+    ],
+    "wrong_types": [
+      "ref: Invalid input: expected string, received object",
+      "base_rev: Invalid input: expected number, received object",
+      "reason: Invalid input: expected string, received object",
+      "ops: Invalid input: expected array, received object",
+      "tldr: Invalid input: expected string, received object",
+      "tldr_unchanged_ack: Invalid input: expected boolean, received object",
+      "title: Invalid input: expected string, received object",
+      "tags: Invalid input: expected array, received object",
+      "status: Invalid option: expected one of \"draft\"|\"active\"|\"deprecated\"",
+      "depends_on: Invalid input: expected array, received object",
+      "supersedes: Invalid input: expected array, received object",
+      "refs: Invalid input: expected array, received object",
+      "repos: Invalid input: expected array, received object",
+      "idempotency_key: Invalid input: expected string, received object"
+    ]
+  },
+  "release_task": {
+    "empty": [
+      "ref: Invalid input: expected string, received undefined"
+    ],
+    "wrong_types": [
+      "ref: Invalid input: expected string, received object",
+      "session_id: Invalid input: expected string, received object",
+      "reason: Invalid input: expected string, received object"
+    ]
+  },
+  "report_status": {
+    "empty": [
+      "target: Invalid option: expected one of \"session\"|\"project\"|\"app\"",
+      "action: Invalid option: expected one of \"start\"|\"update\"|\"end\"|\"pause\""
+    ],
+    "wrong_types": [
+      "target: Invalid option: expected one of \"session\"|\"project\"|\"app\"",
+      "action: Invalid option: expected one of \"start\"|\"update\"|\"end\"|\"pause\"",
+      "session_id: Invalid input: expected string, received object",
+      "ref: Invalid input: expected string, received object",
+      "project: Invalid input: expected string, received object",
+      "title: Invalid input: expected string, received object",
+      "rules_rev: Invalid input: expected number, received object",
+      "message: Invalid input: expected string, received object",
+      "summary: Invalid input: expected string, received object",
+      "pause_reason: Invalid input: expected string, received object",
+      "resumes_at: Invalid input: expected string, received object",
+      "host: Invalid input: expected string, received object",
+      "worktree_id: Invalid input: expected string, received object",
+      "worktree_label: Invalid input: expected string, received object",
+      "git_branch: Invalid input: expected string, received object",
+      "git_head: Invalid input: expected string, received object",
+      "git_upstream: Invalid input: expected string, received object",
+      "git_ahead: Invalid input: expected number, received object",
+      "git_behind: Invalid input: expected number, received object",
+      "git_dirty: Invalid input: expected number, received object",
+      "remote_session_id: Invalid input: expected string, received object"
+    ]
+  },
+  "search_index": {
+    "empty": "ok",
+    "wrong_types": [
+      "query: Invalid input: expected string, received object",
+      "kind: Invalid input: expected string, received object",
+      "tags: Invalid input: expected array, received object",
+      "status: Invalid input: expected array, received object",
+      "path_prefix: Invalid input: expected string, received object",
+      "updated_since: Invalid input: expected string, received object",
+      "missing_tag: Invalid input: expected string, received object",
+      "limit: Invalid input: expected number, received object",
+      "cursor: Invalid input: expected string, received object",
+      "mode: Invalid option: expected one of \"keyword\"|\"vector\"|\"hybrid\"",
+      "similar_to: Invalid input: expected string, received object"
+    ]
+  }
+}

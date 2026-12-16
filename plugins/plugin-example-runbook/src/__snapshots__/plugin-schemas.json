@@ -1,0 +1,38 @@
+{
+  "tool": {
+    "name": "runbook__list_steps",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "description": "Runbook node id or path, e.g. /runbooks/api-deploy"
+        },
+        "only_open": {
+          "type": "boolean",
+          "description": "List only steps that are not done yet"
+        }
+      },
+      "required": [
+        "ref"
+      ]
+    }
+  },
+  "runbookFrontmatter": {
+    "type": "object",
+    "properties": {
+      "tags": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "tags"
+    ],
+    "additionalProperties": true
+  }
+}

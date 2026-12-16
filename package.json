@@ -1,0 +1,52 @@
+{
+  "name": "synapstor",
+  "version": "0.0.0",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "description": "AI エージェントと人が仕様・記憶・作業履歴を共有するナレッジ基盤",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "workspaces": [
+    "packages/*",
+    "plugins/*"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "type-check": "tsc -b && tsc -p tsconfig.test.json && npm run type-check -w @synapstor/web",
+    "test": "vitest run",
+    "check": "npm run build && npm run type-check && npm test && npm run build -w @synapstor/web",
+    "gen:manual": "SYNAPSTOR_UPDATE_MANUAL=1 vitest run packages/core/src/manual",
+    "clean": "tsc -b --clean",
+    "e2e": "npm run build && npm run build -w @synapstor/web && node scripts/e2e.mjs"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@types/node": "^26.6.11",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.65.2",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.1"
+  },
+  "overrides": {
+    "@peculiar/asn1-android": "2.10.0",
+    "@peculiar/asn1-cms": "2.10.0",
+    "@peculiar/asn1-csr": "2.10.0",
+    "@peculiar/asn1-ecc": "2.10.0",
+    "@peculiar/asn1-pfx": "2.10.0",
+    "@peculiar/asn1-pkcs8": "2.10.0",
+    "@peculiar/asn1-pkcs9": "2.10.0",
+    "@peculiar/asn1-rsa": "2.10.0",
+    "@peculiar/asn1-schema": "2.10.0",
+    "@peculiar/asn1-x509": "2.10.0",
+    "@peculiar/asn1-x509-attr": "2.10.0",
+    "asn1js": "3.0.10"
+  },
+  "allowScripts": {
+    "better-sqlite3": true,
+    "esbuild": false,
+    "fsevents": false
+  }
+}

@@ -1,0 +1,17 @@
+name: 要望
+description: 機能の追加や変更の相談
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 困っていること
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: こうなるとよい
+  - type: markdown
+    attributes:
+      value: 設計の正は docs/design/decisions.md です。食い違う場合は理由も書いてください。

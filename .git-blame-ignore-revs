@@ -1,0 +1,2 @@
+# git blame で飛ばす「移動だけ」のコミット。
+# 使いかた: git config blame.ignoreRevsFile .git-blame-ignore-revs （GitHub の blame は自動で読む）
