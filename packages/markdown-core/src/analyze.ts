@@ -407,10 +407,30 @@ function stripRawElements(html: string): string {
   return out
 }
 
+/** `<…>` のタグ区間を線形走査で空白に置き換える（閉じ `>` の無い `<` の繰り返しによるバックトラックを避ける）。 */
+function stripHtmlTags(html: string): string {
+  let out = ''
+  let from = 0
+  while (from < html.length) {
+    const start = html.indexOf('<', from)
+    if (start === -1) {
+      out += html.slice(from)
+      break
+    }
+    const end = html.indexOf('>', start + 1)
+    if (end === -1) {
+      out += html.slice(from)
+      break
+    }
+    out += `${html.slice(from, start)} `
+    from = end + 1
+  }
+  return out
+}
+
 /** 生の HTML からタグを外して文字だけにする（検索用。表示には使わない）。 */
 function htmlToText(html: string): string {
-  return stripRawElements(stripHtmlComments(html))
-    .replace(/<[^>]*>/g, ' ')
+  return stripHtmlTags(stripRawElements(stripHtmlComments(html)))
     .replace(/&(?:[a-zA-Z][a-zA-Z0-9]{1,31}|#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6});/g, (e) => decodeEntity(e))
     .replace(/[ \t]+/g, ' ')
     .trim()

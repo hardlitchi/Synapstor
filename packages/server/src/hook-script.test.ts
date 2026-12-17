@@ -1,8 +1,8 @@
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { accessSync, chmodSync, constants, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { delimiter, join } from 'node:path'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { openSynapstorCore, type SynapstorCore } from '@synapstor/core'
 import type { ConnectCodeResponse } from '@synapstor/shared'
@@ -20,21 +20,7 @@ const SCRIPT = fileURLToPath(new URL('../assets/synapstor-hook.sh', import.meta.
 const tools = ['sh', 'git', 'curl', 'python3']
 let missing: string[] = []
 
-function findExecutable(tool: string): string | null {
-  for (const dir of (process.env.PATH ?? '/usr/bin:/bin').split(delimiter)) {
-    if (!dir) continue
-    const candidate = join(dir, tool)
-    try {
-      accessSync(candidate, constants.X_OK)
-      return candidate
-    } catch {
-      // 次の PATH を探す
-    }
-  }
-  return null
-}
-
-function runCmd(cmd: 'git' | '/bin/sh', args: string[], opts: { env?: Record<string, string>; cwd?: string; input?: string } = {}): Promise<{ code: number; stdout: string; stderr: string }> {
+function run(cmd: string, args: string[], opts: { env?: Record<string, string>; cwd?: string; input?: string } = {}): Promise<{ code: number; stdout: string; stderr: string }> {
   return new Promise((resolve) => {
     const child = execFile(cmd, args, { env: opts.env, cwd: opts.cwd, timeout: 20_000 }, (error, stdout, stderr) =>
       resolve({ code: error ? ((error as NodeJS.ErrnoException & { code?: number }).code as unknown as number) || 1 : 0, stdout: String(stdout), stderr: String(stderr) }),
@@ -44,11 +30,8 @@ function runCmd(cmd: 'git' | '/bin/sh', args: string[], opts: { env?: Record<str
   })
 }
 
-const runSh = (args: string[], opts?: { env?: Record<string, string>; cwd?: string; input?: string }) => runCmd('/bin/sh', args, opts)
-const runGit = (args: string[], opts?: { env?: Record<string, string>; cwd?: string; input?: string }) => runCmd('git', args, opts)
-
-beforeAll(() => {
-  for (const tool of tools) if (!findExecutable(tool)) missing.push(tool)
+beforeAll(async () => {
+  for (const tool of tools) if ((await run('sh', ['-c', `command -v ${tool}`])).code !== 0) missing.push(tool)
 })
 
 const cleanups: Array<() => Promise<void> | void> = []
@@ -96,7 +79,7 @@ describe('軽量フック（synapstor-hook.sh）', () => {
     const download = join(root, 'synapstor-hook.sh')
     writeFileSync(download, await (await fetch(`${server.url}/oauth/connect/hook.sh`)).text())
 
-    const connected = await runSh([download, 'connect', server.url, '--code', issued.code, '--client', 'gemini-cli,codex', '--host', 'laptop'], { env, cwd: root })
+    const connected = await run('sh', [download, 'connect', server.url, '--code', issued.code, '--client', 'gemini-cli,codex', '--host', 'laptop'], { env, cwd: root })
     expect(connected.code, connected.stderr).toBe(0)
     expect(connected.stdout).toContain('✓ gemini-cli:')
     // Codex はトークンを設定ファイルに置かない作りなので、手順と一緒に 1 回だけ表示する
@@ -123,7 +106,7 @@ describe('軽量フック（synapstor-hook.sh）', () => {
     const repo = join(root, 'widget')
     mkdirSync(repo)
     writeFileSync(join(repo, 'AGENTS.md'), '<!-- synapstor:start -->\n')
-    const git = (...args: string[]) => runGit(['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { env })
+    const git = (...args: string[]) => run('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { env })
     await git('init', '-q', '-b', 'feat/x')
     await git('remote', 'add', 'origin', 'https://someone:secret-token@github.com/example/widget.git')
     writeFileSync(join(repo, 'a.txt'), '1\n')
@@ -134,12 +117,12 @@ describe('軽量フック（synapstor-hook.sh）', () => {
     // マーカーも許可リストも無い無関係なフォルダでは通信せず静かに 0 で終わる（プライバシー保護）
     const privateRepo = join(root, 'private-sidejob')
     mkdirSync(privateRepo)
-    const ignored = await runSh([self, 'hook', 'start', '--client', 'gemini-cli'], { env, input: JSON.stringify({ session_id: 'priv-1', cwd: privateRepo }) })
+    const ignored = await run('sh', [self, 'hook', 'start', '--client', 'gemini-cli'], { env, input: JSON.stringify({ session_id: 'priv-1', cwd: privateRepo }) })
     expect(ignored).toMatchObject({ code: 0, stdout: '', stderr: '' })
     expect(core.repos.sessions.list({ limit: 10 })).toHaveLength(0)
 
     const payload = JSON.stringify({ session_id: 'gem-1', cwd: repo })
-    const started = await runSh([self, 'hook', 'start', '--client', 'gemini-cli'], { env, input: payload })
+    const started = await run('sh', [self, 'hook', 'start', '--client', 'gemini-cli'], { env, input: payload })
     // フックは何も出さない
     expect(started).toMatchObject({ code: 0, stdout: '', stderr: '' })
 
@@ -157,13 +140,13 @@ describe('軽量フック（synapstor-hook.sh）', () => {
     expect(JSON.stringify(core.repos.sessions.list({ limit: 10 }))).not.toContain('secret-token')
 
     // 1 分以内の生存は送らない。終了で終える
-    await runSh([self, 'hook', 'beat', '--client', 'gemini-cli'], { env, input: payload })
-    const ended = await runSh([self, 'hook', 'end', '--client', 'gemini-cli'], { env, input: payload })
+    await run('sh', [self, 'hook', 'beat', '--client', 'gemini-cli'], { env, input: payload })
+    const ended = await run('sh', [self, 'hook', 'end', '--client', 'gemini-cli'], { env, input: payload })
     expect(ended.code).toBe(0)
     expect(core.repos.sessions.list({ limit: 10 })[0]!.state).toBe('ended')
 
     // 外す: 自分のフックだけ消し、ほかの設定・フックは残す
-    const removed = await runSh([self, 'remove'], { env })
+    const removed = await run('sh', [self, 'remove'], { env })
     expect(removed.code).toBe(0)
     const after = JSON.parse(readFileSync(join(home, '.gemini', 'settings.json'), 'utf8'))
     expect(after.theme).toBe('dark')
@@ -183,12 +166,12 @@ describe('軽量フック（synapstor-hook.sh）', () => {
     writeFileSync(self, readFileSync(SCRIPT, 'utf8'))
     chmodSync(self, 0o700)
     writeFileSync(join(dir, 'hook-sh.conf'), `mcp_url=${server.url}/mcp\ntoken_codex=syn_revokedrevokedrevoked\nallowed_path=${workDir}\n`)
-    const res = await runSh([self, 'hook', 'start', '--client', 'codex'], { env, input: JSON.stringify({ session_id: 'c1', cwd: workDir }) })
+    const res = await run('sh', [self, 'hook', 'start', '--client', 'codex'], { env, input: JSON.stringify({ session_id: 'c1', cwd: workDir }) })
     expect(res).toMatchObject({ code: 0, stdout: '', stderr: '' })
     expect(existsSync(join(dir, 'hook-sh.disabled.codex'))).toBe(true)
     // 引数の誤り・未接続のクライアントでも静かに 0
-    expect(await runSh([self, 'hook', 'start', '--client', 'nope'], { env })).toMatchObject({ code: 0, stdout: '' })
-    expect(await runSh([self, 'hook', 'start', '--client', 'gemini-cli'], { env, input: '{}' })).toMatchObject({ code: 0, stdout: '' })
+    expect(await run('sh', [self, 'hook', 'start', '--client', 'nope'], { env })).toMatchObject({ code: 0, stdout: '' })
+    expect(await run('sh', [self, 'hook', 'start', '--client', 'gemini-cli'], { env, input: '{}' })).toMatchObject({ code: 0, stdout: '' })
   })
 
   it('python3 も node も無ければ設定を書かずに手順を出し、応答の mcp_url が違えば止める', async (ctx) => {
@@ -198,11 +181,11 @@ describe('軽量フック（synapstor-hook.sh）', () => {
     const bin = join(root, 'bin')
     mkdirSync(bin)
     for (const tool of ['sh', 'git', 'curl', 'sed', 'grep', 'tr', 'cut', 'head', 'tail', 'cat', 'cp', 'mv', 'rm', 'mkdir', 'chmod', 'dirname', 'basename', 'hostname', 'sha256sum', 'od', 'date', 'find', 'timeout']) {
-      const found = findExecutable(tool)
+      const found = (await run('sh', ['-c', `command -v ${tool}`])).stdout.trim()
       if (found) symlinkSync(found, join(bin, tool))
     }
     const issued = (await (await fetch(`${server.url}/api/connect-codes`, { method: 'POST', headers: { authorization: `Bearer ${humanToken}`, 'content-type': 'application/json' }, body: '{}' })).json()) as ConnectCodeResponse
-    const res = await runSh([SCRIPT, 'connect', server.url, '--code', issued.code, '--client', 'claude-code', '--host', 'laptop'], { env: { ...env, PATH: bin } })
+    const res = await run(join(bin, 'sh'), [SCRIPT, 'connect', server.url, '--code', issued.code, '--client', 'claude-code', '--host', 'laptop'], { env: { ...env, PATH: bin } })
     expect(res.code, res.stderr).toBe(0)
     expect(res.stdout).toContain('python3 も node も無いため')
     expect(res.stdout).toMatch(/start: "[^"]+" "[^"]+synapstor-hook\.sh" hook start --client claude-code/)
@@ -210,7 +193,7 @@ describe('軽量フック（synapstor-hook.sh）', () => {
     // サーバーが別の URL の /mcp を返したら（公開 URL と違う URL でつないだ）止める
     const behindProxy = await setup('https://kb.example.com')
     const other = (await (await fetch(`${behindProxy.server.url}/api/connect-codes`, { method: 'POST', headers: { authorization: `Bearer ${behindProxy.humanToken}`, 'content-type': 'application/json' }, body: '{}' })).json()) as ConnectCodeResponse
-    const wrong = await runSh([SCRIPT, 'connect', behindProxy.server.url, '--code', other.code, '--client', 'codex', '--host', 'laptop'], { env })
+    const wrong = await run('sh', [SCRIPT, 'connect', behindProxy.server.url, '--code', other.code, '--client', 'codex', '--host', 'laptop'], { env })
     expect(wrong.code).not.toBe(0)
     expect(wrong.stderr).toMatch(/違うため止めました/)
   })
