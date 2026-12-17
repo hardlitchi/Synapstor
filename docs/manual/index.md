@@ -19,7 +19,7 @@ Synapstor は、AI エージェントと人が仕様・決定・作業の記録�
 | [仕様の書き方](/manual/synapstor/spec-writing) | 要件 ID・受け入れ条件（gherkin）・反映レベル（off / light / strict）・task との紐付け | 書く人すべて |
 | [テンプレートと移動](/manual/synapstor/templates) | テンプレート（タグ `template`）を写して日報などを作る・ノードを移す（人とエージェントの違い） | 書く人すべて |
 | [記法ガイド](/manual/synapstor/notation) | 本文で使える Markdown（GFM・アラート・数式・リンク・添付・スライド） | 書く人すべて |
-| [図の記法](/manual/synapstor/notation/diagrams) | mermaid（流れ・システムの構成図など）と画面の案（wireframe） | 書く人すべて |
+| [図の記法](/manual/synapstor/notation/diagrams) | mermaid（流れ・システムの構成図など）、画面の案（wireframe）、CSV の表とグラフ（chart） | 書く人すべて |
 | [表と段落の型](/manual/synapstor/notation/style) | 表・段落だけの見た目（`<!-- style: 名前 -->`） | 書く人すべて |
 
 ## 置き場所の分けかた

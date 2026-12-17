@@ -989,6 +989,7 @@ describe('プラグイン', () => {
       { fence: 'math', plugin: 'notations', validates: true, summarizes: false },
       { fence: 'mermaid', plugin: 'notations', validates: false, summarizes: true },
       { fence: 'wireframe', plugin: 'notations', validates: true, summarizes: true, hint: expect.stringContaining('One part per line') },
+      { fence: 'chart', plugin: 'notations', validates: true, summarizes: true, hint: expect.stringContaining('Charts and data tables from CSV') },
       { fence: 'gherkin', plugin: 'notations', validates: true, summarizes: true, hint: expect.stringContaining('Acceptance criteria as Gherkin') },
       { fence: 'demo', plugin: 'demo', validates: true, summarizes: true },
     ])
@@ -1021,6 +1022,20 @@ describe('プラグイン', () => {
     const long = '```wireframe\nscreen 一覧 device=desktop\n' + Array.from({ length: 24 }, (_, i) => `  text 行${i}\n`).join('') + '```\n'
     core.createNode(agent, { path: '/wf2', kind: 'memory', tldr: 't', body: long })
     expect(core.fetchNode(agent, { ref: '/wf2', collapse_blocks: true }).body).toContain('wireframe: 一覧 (desktop, 25 parts: 24 text)')
+  })
+
+  it('chart: 列名の誤りは warning（行は本文全体の行）で通し、collapse_blocks で 1 行に畳む', () => {
+    const { core } = setup()
+    const body = '# 売上\n\n```chart\ntype: bar\ny: 売り上げ\n\n月,売上\n1月,10\n2月,x\n```\n'
+    const created = core.createNode(agent, { path: '/ch', kind: 'memory', tldr: 't', body })
+    expect(created.warnings?.map((w) => w.message)).toEqual([
+      'chart: y column "売り上げ" not found (columns: 月, 売上)',
+    ])
+    // 列の誤りは行を持たないのでフェンスの開始行（0 始まり）
+    expect(created.warnings?.[0]?.line).toBe(2)
+    const long = '```chart\ntype: line\ntitle: 推移\n\nk,v\n' + Array.from({ length: 24 }, (_, i) => `${i},${i * 2}\n`).join('') + '```\n'
+    core.createNode(agent, { path: '/ch2', kind: 'memory', tldr: 't', body: long })
+    expect(core.fetchNode(agent, { ref: '/ch2', collapse_blocks: true }).body).toContain('line chart "推移": 24 rows × 2 columns (k, v)')
   })
 
   it('規則に合わない登録は読み込み時に止める', () => {
