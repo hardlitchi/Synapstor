@@ -294,7 +294,7 @@ export class SimilarityService {
       if (options.kind ? meta.kind !== options.kind : isQuietKind(meta.kind)) return false
       if (options.tags && !options.tags.every((tag) => meta.tags.includes(tag))) return false
       if (options.pathPrefix) {
-        const prefix = options.pathPrefix.replace(/\/+$/, '')
+        const prefix = trimTrailingSlashes(options.pathPrefix)
         if (meta.path !== prefix && !meta.path.startsWith(`${prefix}/`)) return false
       }
       return true
@@ -617,7 +617,13 @@ export class SimilarityService {
     const meta = entry.meta
     if (isQuietKind(meta.kind)) return false
     if (this.excludeTags.some((tag) => meta.tags.includes(tag))) return false
-    if (this.excludePaths.some((prefix) => meta.path === prefix.replace(/\/+$/, '') || meta.path.startsWith(`${prefix.replace(/\/+$/, '')}/`))) return false
+    if (
+      this.excludePaths.some((prefix) => {
+        const normalized = trimTrailingSlashes(prefix)
+        return meta.path === normalized || meta.path.startsWith(`${normalized}/`)
+      })
+    )
+      return false
     // 公開のホストへ送るときは、公開済み（active）で protected でないものだけ（送る範囲は許可の側で決める）
     if (this.provider && !this.provider.local) return meta.status === 'active' && !entry.protected
     return true
@@ -635,6 +641,12 @@ export class SimilarityService {
     }
     return false
   }
+}
+
+function trimTrailingSlashes(value: string): string {
+  let end = value.length
+  while (end > 0 && value.charCodeAt(end - 1) === 47) end--
+  return end === value.length ? value : value.slice(0, end)
 }
 
 function pickMeta(node: SimilarNode): SimilarNode {

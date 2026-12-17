@@ -291,11 +291,15 @@ export async function renderTerminalQr(text: string): Promise<string> {
  * 知らないため検証を外す。相手がループバックに限られるので、経路上の盗み見は起きない。
  * ループバック以外の https には使わない（呼び手の loopbackFetchFor が判定する）。
  */
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', '[::1]', 'localhost'])
+
 export function loopbackFetchFor(url: string): typeof fetch | undefined {
   const parsed = new URL(url)
-  if (parsed.protocol !== 'https:' || !['127.0.0.1', '[::1]', 'localhost'].includes(parsed.hostname)) return undefined
+  if (parsed.protocol !== 'https:' || !LOOPBACK_HOSTS.has(parsed.hostname)) return undefined
   return (async (input: string | URL | Request, init?: RequestInit) => {
     const target = new URL(input instanceof Request ? input.url : input)
+    // 渡された先の URL がループバックから外れた場合は検証を緩めない
+    if (target.protocol !== 'https:' || !LOOPBACK_HOSTS.has(target.hostname)) return await fetch(input, init)
     const headers = Object.fromEntries(new Headers(init?.headers).entries())
     // 本文は文字列だけを扱う（login-url --recover・connect-code --host の JSON）。以前は本文を書かずに送っていたため、
     // TLS のループバックでは --recover や --host が黙って無視されていた

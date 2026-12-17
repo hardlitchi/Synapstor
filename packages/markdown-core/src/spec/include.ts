@@ -5,7 +5,8 @@ import type { SyntaxSpec } from './types.js'
  * markdown-core の block.ts（Block.type 'inc'）がこの 1 箇所を参照します。
  * 埋め込みの解決（中身の取り込み）は使う側の仕事です。
  */
-export const INCLUDE_PATTERN = /^<!--\s*(?:include|埋め込み)\s*:\s*([^#\s]+)(?:#([^>]*?))?\s*-->$/
+// `#` あり・なしで末尾の空白と `[^>]*` が重ならないように分け、--> の無い行での多項式バックトラックを防ぐ
+export const INCLUDE_PATTERN = /^<!--\s*(?:include|埋め込み)\s*:\s*([^#\s>]+)(?:#([^>]*)|[ \t]*)-->$/
 
 export const INCLUDE_SPEC: SyntaxSpec = {
   id: 'include',

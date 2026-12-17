@@ -100,7 +100,10 @@ export function listTree(k: CoreKernel, principal: Principal, query: z.input<typ
   assertPrincipal(principal)
   const parsed = parseInput(TreeQuery, query, 'list_tree')
   // `/a/` も `/a` と同じ段として扱う。'' と '/' は最上段
-  const parent = (parsed.parent ?? '').replace(/\/+$/, '')
+  const rawParent = parsed.parent ?? ''
+  let parentEnd = rawParent.length
+  while (parentEnd > 0 && rawParent.charCodeAt(parentEnd - 1) === 47) parentEnd--
+  const parent = rawParent.slice(0, parentEnd)
   const problem = parent === '' ? null : validateNodePath(parent)
   if (problem) {
     throw validationFailed('list_tree の入力が不正です', [{ path: 'parent', message: problem }], 'Pass a node path like /architecture, or omit parent for the top level.')

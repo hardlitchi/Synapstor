@@ -137,15 +137,25 @@ export function internalLinkTarget(
 
   const hash = raw.indexOf('#')
   const anchor = hash === -1 ? undefined : safeDecode(raw.slice(hash + 1)) || undefined
-  let target = (hash === -1 ? raw : raw.slice(0, hash)).replace(/\?.*$/, '').trim()
+  const beforeHash = hash === -1 ? raw : raw.slice(0, hash)
+  const query = beforeHash.indexOf('?')
+  let target = (query === -1 ? beforeHash : beforeHash.slice(0, query)).trim()
   if (target === '') return null
   target = safeDecode(target)
 
-  const resolved = kind === 'wikilink' ? resolvePath('/', `/${target.replace(/^\/+/, '')}`) : resolvePath(fromPath, target)
+  const resolved = kind === 'wikilink' ? resolvePath('/', `/${trimSlashes(target)}`) : resolvePath(fromPath, target)
   if (resolved === null) return null
-  const path = `/${resolved.replace(/^\/+/, '').replace(/\/+$/, '').replace(/\.md$/i, '')}`
+  const path = `/${trimSlashes(resolved).replace(/\.md$/i, '')}`
   if (path === '/') return null
   return anchor === undefined ? { kind: 'path', value: path } : { kind: 'path', value: path, anchor }
+}
+
+function trimSlashes(value: string): string {
+  let start = 0
+  let end = value.length
+  while (start < end && value.charCodeAt(start) === 47) start++
+  while (end > start && value.charCodeAt(end - 1) === 47) end--
+  return start === 0 && end === value.length ? value : value.slice(start, end)
 }
 
 function safeDecode(s: string): string {

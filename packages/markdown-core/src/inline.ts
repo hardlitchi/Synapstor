@@ -12,12 +12,11 @@
  */
 import {
   ASCII_PUNCT,
-  BADGE,
   BARE_URL,
   EMAIL_AUTOLINK,
   EMPTY_CONTEXT,
   ENTITY,
-  HTML_TAG,
+  HTML_ELEMENT_TAG,
   MATH_DOLLAR,
   MATH_TICK,
   URI_AUTOLINK,
@@ -79,11 +78,28 @@ function parseBadge(rawText: string, attrStr: string): BadgePartItem {
     if (ps[2]) badge.style = ps[2]
     if (ps[3]) badge.size = ps[3]
   }
-  const attrRegex = /([a-zA-Z0-9_-]+)=(?:"([^"]*)"|'([^']*)'|(\S+))/g
-  let m: RegExpExecArray | null
-  while ((m = attrRegex.exec(attrStr)) !== null) {
-    const key = m[1]!.toLowerCase()
-    const val = m[2] ?? m[3] ?? m[4] ?? ''
+  // 属性は線形走査で読む（`([a-zA-Z0-9_-]+)=` の正規表現は `=` の無い長い `-` 列で 2 乗になるため）
+  let pos = 0
+  while (pos < attrStr.length) {
+    while (pos < attrStr.length && !/[a-zA-Z0-9_-]/.test(attrStr[pos]!)) pos++
+    const keyStart = pos
+    while (pos < attrStr.length && /[a-zA-Z0-9_-]/.test(attrStr[pos]!)) pos++
+    if (pos === keyStart || attrStr[pos] !== '=') continue
+    const key = attrStr.slice(keyStart, pos).toLowerCase()
+    pos++
+    let val = ''
+    const quote = attrStr[pos]
+    if (quote === '"' || quote === "'") {
+      const close = attrStr.indexOf(quote, pos + 1)
+      if (close === -1) break
+      val = attrStr.slice(pos + 1, close)
+      pos = close + 1
+    } else {
+      const valStart = pos
+      while (pos < attrStr.length && !WHITESPACE.test(attrStr[pos]!)) pos++
+      if (pos === valStart) continue
+      val = attrStr.slice(valStart, pos)
+    }
     if (key === 'color' || key === 'style' || key === 'size' || key === 'icon' || key === 'link') badge[key] = val
   }
   return badge
@@ -127,6 +143,28 @@ export function parseInline(text: string, ctx: InlineContext = EMPTY_CONTEXT, op
     if (from >= footnoteClose.from && (footnoteClose.at === -1 || from <= footnoteClose.at)) return footnoteClose.at
     const at = text.indexOf(']', from)
     footnoteClose = { from, at }
+    return at
+  }
+  // HTML コメントの閉じ `-->`・改行・バッジ属性の閉じ `}` も同じ 1 変数キャッシュで線形に抑える
+  let commentClose = { from: Infinity, at: -1 }
+  const commentEndOf = (from: number): number => {
+    if (from >= commentClose.from && (commentClose.at === -1 || from <= commentClose.at)) return commentClose.at
+    const at = text.indexOf('-->', from)
+    commentClose = { from, at }
+    return at
+  }
+  let nextNl = { from: Infinity, at: -1 }
+  const newlineOf = (from: number): number => {
+    if (from >= nextNl.from && (nextNl.at === -1 || from <= nextNl.at)) return nextNl.at
+    const at = text.indexOf('\n', from)
+    nextNl = { from, at }
+    return at
+  }
+  let braceClose = { from: Infinity, at: -1 }
+  const braceEndOf = (from: number): number => {
+    if (from >= braceClose.from && (braceClose.at === -1 || from <= braceClose.at)) return braceClose.at
+    const at = text.indexOf('}', from)
+    braceClose = { from, at }
     return at
   }
 
@@ -202,10 +240,18 @@ export function parseInline(text: string, ctx: InlineContext = EMPTY_CONTEXT, op
         emit(makeLink(mail[1]!, mail[1]!, 'autolink'), i, i + mail[0].length)
         continue
       }
-      const tag = sticky(HTML_TAG, i)
-      if (tag) {
-        emit({ html: tag[0] }, i, i + tag[0].length)
-        continue
+      if (text.startsWith('<!--', i)) {
+        const end = commentEndOf(i + 4)
+        if (end !== -1) {
+          emit({ html: text.slice(i, end + 3) }, i, end + 3)
+          continue
+        }
+      } else {
+        const tag = sticky(HTML_ELEMENT_TAG, i)
+        if (tag) {
+          emit({ html: tag[0] }, i, i + tag[0].length)
+          continue
+        }
       }
       i++
       continue
@@ -222,10 +268,24 @@ export function parseInline(text: string, ctx: InlineContext = EMPTY_CONTEXT, op
     }
 
     if (c === '!') {
-      const badge = sticky(BADGE, i)
-      if (badge) {
-        emit({ badge: parseBadge(badge[1]!, badge[2] ?? ''), raw: badge[0] }, i, i + badge[0].length)
-        continue
+      if (text.startsWith('!badge[', i)) {
+        const contentStart = i + 7
+        const close = closeOf(contentStart)
+        const nl = newlineOf(contentStart)
+        if (close > contentStart && (nl === -1 || close < nl)) {
+          let end = close + 1
+          let attrStr = ''
+          if (text[end] === '{') {
+            const brace = braceEndOf(end + 1)
+            const attrNl = newlineOf(end + 1)
+            if (brace > end + 1 && (attrNl === -1 || brace < attrNl)) {
+              attrStr = text.slice(end + 1, brace)
+              end = brace + 1
+            }
+          }
+          emit({ badge: parseBadge(text.slice(contentStart, close), attrStr), raw: text.slice(i, end) }, i, end)
+          continue
+        }
       }
       if (text[i + 1] === '[') {
         const link = parseLinkAt(text, i + 1, ctx, brackets)
@@ -315,12 +375,16 @@ export function parseInline(text: string, ctx: InlineContext = EMPTY_CONTEXT, op
   return out.length > 0 ? out : [{ text: '' }]
 }
 
+const BARE_URL_TRAILING = '?!.,:*_~\'"'
+
 /** 裸の URL の末尾から、文の句読点と対応しない閉じ括弧を外す（GFM の規則）。 */
 function trimBareUrl(url: string): string {
   let u = url
   for (;;) {
     const before = u
-    u = u.replace(/[?!.,:*_~'"]+$/, '')
+    let end = u.length
+    while (end > 0 && BARE_URL_TRAILING.includes(u[end - 1]!)) end--
+    u = end === u.length ? u : u.slice(0, end)
     u = u.replace(/&[a-zA-Z0-9]+;$/, '')
     if (u.endsWith(')')) {
       const open = (u.match(/\(/g) ?? []).length

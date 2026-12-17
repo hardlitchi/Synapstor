@@ -7,7 +7,7 @@ const html = (md: string, host = {}): string => renderHtml(parse(md).blocks, hos
 describe('安全性', () => {
   it('生の HTML は既定でエスケープする（script も属性も効かない）', () => {
     const out = html('<script>alert(1)</script>\n\n文中 <img src=x onerror=alert(1)> と <b>太字</b>\n')
-    expect(out).not.toMatch(/<script|<img src=x|<b>/)
+    expect(out).not.toMatch(/<script|<img src=x|<b>/i)
     expect(out).toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
     expect(out).toContain('&lt;img src=x onerror=alert(1)&gt;')
   })
@@ -46,6 +46,14 @@ describe('安全性', () => {
     expect(out).toContain('class="language-js')
     expect(out).not.toMatch(/onclick="x"/)
     expect(out).toContain('badge-color-redonclickx')
+  })
+
+  it('HTML コメントの繰り返しでもバックトラックで止まらない', () => {
+    const pathological = `<!--${'--><!--'.repeat(200)}!`
+    const started = performance.now()
+    expect(html(pathological)).toContain('md-raw-html')
+    expect(html('<!-- a -->\n<!-- b -->\n')).toBe('')
+    expect(performance.now() - started).toBeLessThan(500)
   })
 })
 

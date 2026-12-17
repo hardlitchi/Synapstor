@@ -13,6 +13,19 @@ import type { SyntaxSpec } from './types.js'
  */
 export const MATH_BLOCK_OPEN_PATTERN = /^\$\$[ \t]*(?:(.+?)[ \t]*\$\$)?$/
 
+/**
+ * trim 済みの 1 行が数式ブロックの開き（`$$` だけ、または 1 行の `$$ ... $$`）かを読む。
+ * 正規表現の `[ \t]*(.+?)[ \t]*` はタブの繰り返しで多項式バックトラックを起こすため、文字列操作で線形に判定する。
+ */
+export function parseMathBlockOpen(trimmed: string): { inline?: string } | null {
+  if (!trimmed.startsWith('$$')) return null
+  const rest = trimmed.slice(2).trim()
+  if (rest === '') return {}
+  if (!rest.endsWith('$$')) return null
+  const inner = rest.slice(0, -2).trim()
+  return inner === '' ? null : { inline: inner }
+}
+
 /** 数式ブロックの終わりの行（`$$` だけの行）。 */
 export const MATH_BLOCK_CLOSE_PATTERN = /^\$\$$/
 

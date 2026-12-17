@@ -184,7 +184,7 @@ class Renderer {
         const html = b.html ?? ''
         if (this.host.renderRawHtml) return this.host.renderRawHtml(html, { inline: false })
         // コメントだけのかたまりは読みものではないので出さない
-        if (/^\s*(?:<!--[\s\S]*?-->\s*)+$/.test(html)) return ''
+        if (isOnlyHtmlComments(html)) return ''
         return `<pre class="md-raw-html"><code>${escapeHtml(html)}</code></pre>`
       }
       case 'style':
@@ -348,6 +348,22 @@ function sameList(a: Block, b: Block): boolean {
   const ma = a.marker ?? (a.type === 'n' ? '1.' : '-')
   const mb = b.marker ?? (b.type === 'n' ? '1.' : '-')
   return a.type === 'n' ? ma.slice(-1) === mb.slice(-1) : ma === mb
+}
+
+/** コメント（`<!-- ... -->`）と空白だけのかたまりかを線形走査で判定する（正規表現の指数バックトラックを避ける）。 */
+function isOnlyHtmlComments(html: string): boolean {
+  let i = 0
+  let count = 0
+  while (i < html.length) {
+    while (i < html.length && /\s/.test(html[i]!)) i++
+    if (i >= html.length) break
+    if (!html.startsWith('<!--', i)) return false
+    const close = html.indexOf('-->', i + 4)
+    if (close === -1) return false
+    count++
+    i = close + 3
+  }
+  return count > 0
 }
 
 /** 段を HTML にする。出力はエスケープ済みで、そのまま innerHTML に入れられる。 */

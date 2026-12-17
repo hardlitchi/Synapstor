@@ -10,6 +10,7 @@ export const ASCII_PUNCT = /[!-/:-@[-`{-~]/
 const UNICODE_PUNCT = /[\p{P}\p{S}]/u
 export const WHITESPACE = /\s/
 
+export const HTML_ELEMENT_TAG = /<\/?[a-zA-Z][a-zA-Z0-9-]*(?:\s(?:[^<>"']|"[^"]*"|'[^']*')*)?\/?>/y
 export const HTML_TAG = /<\/?[a-zA-Z][a-zA-Z0-9-]*(?:\s(?:[^<>"']|"[^"]*"|'[^']*')*)?\/?>|<!--[\s\S]*?-->/y
 export const ENTITY = /&(?:[a-zA-Z][a-zA-Z0-9]{1,31}|#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6});/y
 export const URI_AUTOLINK = /<([a-zA-Z][a-zA-Z0-9+.-]{1,31}:[^\s<>]*)>/y
@@ -203,11 +204,17 @@ export function matchParen(text: string, start: number): number {
 }
 
 const DEST =
-  /^[ \t\n]*(?:<([^<>\n]*)>|((?:[^\s\\()]|\\.|\((?:[^\s\\()]|\\.)*\))*))(?:[ \t\n]+("(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*'|\((?:[^()\\]|\\[\s\S])*\)))?[ \t\n]*$/
+  /^(?:<([^<>\n]*)>|((?:[^\s\\()]|\\.|\((?:[^\s\\()]|\\.)*\))+))(?:[ \t\n]+("(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*'|\((?:[^()\\]|\\[\s\S])*\)))?$/
 
 /** リンクの括弧の中身（`url "title"`）を読む。読めなければ null。 */
 export function parseDestination(raw: string): { href: string; title?: string; angle: boolean } | null {
-  const m = raw.match(DEST)
+  // 前後の [ \t\n] を線形に落としてから当てる（先頭・末尾の空白量指定子の重複によるバックトラックを防ぐ）
+  let start = 0
+  let end = raw.length
+  while (start < end && (raw[start] === ' ' || raw[start] === '\t' || raw[start] === '\n')) start++
+  while (end > start && (raw[end - 1] === ' ' || raw[end - 1] === '\t' || raw[end - 1] === '\n')) end--
+  if (start === end) return { href: '', angle: false }
+  const m = raw.slice(start, end).match(DEST)
   if (!m) return null
   const angle = m[1] !== undefined
   const href = unescapeMarkdown(angle ? m[1]! : (m[2] ?? ''))

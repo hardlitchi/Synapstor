@@ -126,7 +126,7 @@ export async function searchByContent(
   }
   const limit = parsed.limit ?? LIMITS.searchLimitDefault
   const statuses = new Set<NodeStatus>(parsed.status && parsed.status.length > 0 ? parsed.status : ['draft', 'active'])
-  const prefix = parsed.path_prefix?.replace(/\/+$/, '')
+  const prefix = parsed.path_prefix ? trimTrailingSlashes(parsed.path_prefix) : undefined
   const since = normalizeSince(parsed.updated_since)
   const missing = parsed.missing_tag
   const matchesRest = (node: { kind: string; tags: string[]; status: NodeStatus; path: string; updated_at?: string }) =>
@@ -222,4 +222,10 @@ export function withNearDuplicates(k: CoreKernel, principal: Principal, outcome:
   } catch {
     return outcome
   }
+}
+
+function trimTrailingSlashes(value: string): string {
+  let end = value.length
+  while (end > 0 && value.charCodeAt(end - 1) === 47) end--
+  return end === value.length ? value : value.slice(0, end)
 }

@@ -158,13 +158,15 @@ export function derivePath(relFile: string, prefix = ''): string {
   const segments = withoutExt
     .split('/')
     .map((segment) =>
-      segment
-        .normalize('NFC')
-        .toLowerCase()
-        .replace(/[^\p{Ll}\p{Lm}\p{Lo}\p{N}\p{M}._-]+/gu, '-')
-        .replace(/-{2,}/g, '-')
-        .replace(/^[^\p{Ll}\p{Lo}\p{N}]+/u, '')
-        .replace(/[-.]+$/, ''),
+      trimTrailingChars(
+        segment
+          .normalize('NFC')
+          .toLowerCase()
+          .replace(/[^\p{Ll}\p{Lm}\p{Lo}\p{N}\p{M}._-]+/gu, '-')
+          .replace(/-{2,}/g, '-')
+          .replace(/^[^\p{Ll}\p{Lo}\p{N}]+/u, ''),
+        '-.',
+      ),
     )
     .filter((segment) => segment !== '')
   return `${prefix}/${segments.join('/')}`
@@ -173,9 +175,24 @@ export function derivePath(relFile: string, prefix = ''): string {
 /** `/a/b/` や `a` を `/a/b` に。空と `/` は ''（付けない）。規則に合わなければ理由を返す。 */
 export function normalizeImportPrefix(prefix: string | undefined): { prefix: string } | { error: string } {
   if (!prefix || prefix.trim() === '' || prefix.trim() === '/') return { prefix: '' }
-  const p = `/${prefix.trim().replace(/^\/+|\/+$/g, '')}`
+  const p = `/${trimChars(prefix.trim(), '/')}`
   const problem = validateNodePath(p)
   return problem ? { error: problem } : { prefix: p }
+}
+
+/** 末尾の指定文字を線形走査で削る（末尾アンカー正規表現の多項式バックトラックを避けるため）。 */
+function trimTrailingChars(value: string, chars: string): string {
+  let end = value.length
+  while (end > 0 && chars.includes(value[end - 1]!)) end--
+  return end === value.length ? value : value.slice(0, end)
+}
+
+function trimChars(value: string, chars: string): string {
+  let start = 0
+  let end = value.length
+  while (start < end && chars.includes(value[start]!)) start++
+  while (end > start && chars.includes(value[end - 1]!)) end--
+  return start === 0 && end === value.length ? value : value.slice(start, end)
 }
 
 function firstHeading(blocks: Block[]): string | undefined {

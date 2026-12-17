@@ -3,7 +3,7 @@
  * block.ts の本体から切り出したもの。serializer と往復の確認からも使う。
  */
 import { normalizeLabel, parseDestination } from './scan.js'
-import { MATH_BLOCK_OPEN_PATTERN } from './spec/math.js'
+import { parseMathBlockOpen } from './spec/math.js'
 import type { InlineContext, LinkReference, TableAlign } from './types.js'
 
 /* ---------------------------------------------------------------------------
@@ -67,11 +67,11 @@ export function isFenceEnd(line: string, start: { char: string; length: number }
 export const ATX = /^( {0,3})(#{1,6})(?=[ \t]|$)(.*)$/
 export const THEMATIC = /^ {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$/
 export const QUOTE = /^ {0,3}>/
-export const LIST_ITEM = /^([ \t]*)([-*+]|\d{1,9}[.)])([ \t]+|$)(.*)$/
-export const FOOTNOTE_DEF = /^ {0,3}\[\^([^\]\s]+)\]:([ \t]*)(.*)$/
-export const LINK_DEF = /^ {0,3}\[((?:[^\]\\\n]|\\.)+)\]:[ \t]*(.*)$/
+export const LIST_ITEM = /^([ \t]*)([-*+]|\d{1,9}[.)])(?:([ \t]+)([^ \t\n].*)?)?$/
+export const FOOTNOTE_DEF = /^ {0,3}\[\^([^\]\s]+)\]:([ \t]*)((?:[^ \t\n].*)?)$/
+export const LINK_DEF = /^ {0,3}\[((?:[^\]\\\n]|\\.)+)\]:[ \t]*((?:[^ \t\n].*)?)$/
 export const SETEXT = /^ {0,3}(=+|-+)[ \t]*$/
-export const TABLE_DELIM = /^ {0,3}\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*$/
+export const TABLE_DELIM = /^ {0,3}\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*(?:\|[ \t]*)?$/
 
 /**
  * 段を作る HTML のタグ名（vellum と同じ。CommonMark の HTML ブロック 1〜6 に相当）。
@@ -121,15 +121,30 @@ export function htmlBlockEnd(lines: string[], start: number): number {
   const name = open[1]!.toLowerCase()
   if (VOID_TAGS.has(name)) return plainEnd
 
-  const openRe = new RegExp(`<${name}(?=[\\s/>]|$)`, 'gi')
-  const closeRe = new RegExp(`</${name}(?=[\\s>]|$)`, 'gi')
+  // 動的 RegExp を作らず文字列走査でタグの開閉を数える
+  const openPrefix = `<${name}`
+  const closePrefix = `</${name}`
   let depth = 0
   for (let j = start; j < lines.length; j++) {
-    depth += (lines[j]!.match(openRe) ?? []).length
-    depth -= (lines[j]!.match(closeRe) ?? []).length
+    depth += countHtmlTag(lines[j]!, openPrefix, '/>')
+    depth -= countHtmlTag(lines[j]!, closePrefix, '>')
     if (depth <= 0) return j
   }
   return plainEnd
+}
+
+function countHtmlTag(line: string, prefix: string, boundaryChars: string): number {
+  const lower = line.toLowerCase()
+  let count = 0
+  let from = 0
+  while (from < lower.length) {
+    const at = lower.indexOf(prefix, from)
+    if (at === -1) break
+    const next = lower[at + prefix.length]
+    if (next === undefined || /\s/.test(next) || boundaryChars.includes(next)) count++
+    from = at + prefix.length
+  }
+  return count
 }
 
 /** 表の 1 行をセルに分ける。`\|` は区切りにしない（GFM）。セルは前後の空白を除く。 */
@@ -182,7 +197,7 @@ export function matchListItem(line: string): ListMarker | null {
   const m = line.match(LIST_ITEM)
   if (!m) return null
   if (leadingWidth(m[1]!) > 3) return null
-  return { indentRaw: m[1]!, marker: m[2]!, spacing: m[3]!, content: m[4]!, ordered: /\d/.test(m[2]!) }
+  return { indentRaw: m[1]!, marker: m[2]!, spacing: m[3] ?? '', content: m[4] ?? '', ordered: /\d/.test(m[2]!) }
 }
 
 /** 中身の開始桁（箇条書きの 2 行目以降の字下げ）。parse と serialize で同じ式を使う。 */
@@ -203,7 +218,7 @@ export function interruptsParagraph(lines: string[], i: number): boolean {
   if (leadingWidth(line) >= 4) return false
   if (ATX.test(line) || THEMATIC.test(line) || QUOTE.test(line)) return true
   if (parseFenceStart(line)) return true
-  if (MATH_BLOCK_OPEN_PATTERN.test(line.trim()) && line.trim().startsWith('$$')) return true
+  if (parseMathBlockOpen(line.trim()) !== null) return true
   if (isHtmlBlockStart(line)) return true
   const item = matchListItem(line)
   if (item && item.content.trim() !== '' && (!item.ordered || /^1[.)]$/.test(item.marker))) return true
@@ -246,7 +261,7 @@ export function collectDefinitions(lines: string[]): InlineContext {
       footnotes.add(normalizeLabel(fn[1]!))
       continue
     }
-    const def = line.match(/^[ \t]*(?:[-*+]|\d{1,9}[.)])?[ \t]*\[((?:[^\]\\\n]|\\.)+)\]:[ \t]*(.*)$/)
+    const def = line.match(/^[ \t]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]*)?\[((?:[^\]\\\n]|\\.)+)\]:[ \t]*((?:[^ \t\n].*)?)$/)
     if (def && !def[1]!.startsWith('^')) {
       const dest = parseDestination(def[2]!)
       const key = normalizeLabel(def[1]!)

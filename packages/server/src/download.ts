@@ -1,9 +1,9 @@
 import { execFile } from 'node:child_process'
+import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 import { accessSync, constants } from 'node:fs'
 import { promisify } from 'node:util'
 import { SynapstorError } from '@synapstor/shared'
 import type { Context, Hono } from 'hono'
-import { safeEqual, sha256 } from './auth.js'
 import { errorBody, httpStatusOf, notFoundRoute } from './errors.js'
 import { escapeHtml, layout } from './oauth/pages.js'
 import type { AuditFn } from './oauth/service.js'
@@ -23,7 +23,7 @@ import { IpRateLimiter } from './rate-limit.js'
  *     以前は「いちばん新しくコミットされたブランチ」を配っていたが、それではレビュー前の作業ブランチが
  *     push しただけで配布物になる。配るものは、取り込みを経たものに限る。
  *   - パスワードはクエリ文字列で受けない。URL はプロキシのアクセスログや閲覧履歴に残るため、本文（POST）だけにする。
- *   - 比較は SHA-256 を取ってから timing-safe に行い、接続元 IP ごとに試行回数を絞る（総当たり対策）。
+ *   - 比較は起動ごとの乱数ソルトで scrypt を取ってから timing-safe に行い、接続元 IP ごとに試行回数を絞る（総当たり対策）。
  *   - 外（リバースプロキシ越し）に見せるかどうかは他の画面と同じ関所（SYNAPSTOR_EXPOSE とパスキーの有無）に従う。
  *     この入口だけを特別に開けると、パスキー登録前の公開 URL から総当たりされる面が増えるため。
  */
@@ -206,6 +206,9 @@ export function gitDirProblem(gitDir: string): string | null {
 // ログインの文脈（Env の auth）は使わないので、mountOAuth と同じく app の型を問わない
 export function mountDownload(app: Hono<any>, options: MountDownloadOptions): void {
   const { config } = options
+  // 長さの違いからも推測されないよう、起動ごとの乱数ソルトで scrypt してから timing-safe に比べる
+  const passwordSalt = config ? randomBytes(16) : null
+  const expectedPasswordKey = config && passwordSalt ? scryptSync(config.password, passwordSalt, 32) : null
   /** パスワードの試行。IP あたり 10 分に 10 回（正しいものも数える。ZIP を作るのは重いので連打させない）。 */
   const limiter = new IpRateLimiter(10, 10 * 60 * 1000, options.now)
   // ZIP は 1 つずつ作る。並べて作らせるとメモリと CPU を同時に食うため
@@ -255,8 +258,12 @@ export function mountDownload(app: Hono<any>, options: MountDownloadOptions): vo
     } catch {
       password = undefined
     }
-    // 長さの違いからも推測されないよう、両方を SHA-256 にしてから比べる
-    if (typeof password !== 'string' || !safeEqual(sha256(password), sha256(config.password))) {
+    if (
+      typeof password !== 'string' ||
+      !passwordSalt ||
+      !expectedPasswordKey ||
+      !timingSafeEqual(scryptSync(password, passwordSalt, 32), expectedPasswordKey)
+    ) {
       options.audit(c)({ kind: 'download', outcome: 'fail', detail: 'wrong password' })
       return fail(new SynapstorError('FORBIDDEN', 'パスワードが正しくありません', 'Check the download password and retry.'))
     }

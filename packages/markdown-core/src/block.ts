@@ -18,7 +18,7 @@ import { EMPTY_CONTEXT, parseDestination, parseInline, partsToText } from './inl
 import { alertPattern } from './spec/alerts.js'
 import { INCLUDE_PATTERN } from './spec/include.js'
 import { STYLE_MARK_PATTERN } from './spec/style.js'
-import { MATH_BLOCK_CLOSE_PATTERN, MATH_BLOCK_OPEN_PATTERN } from './spec/math.js'
+import { MATH_BLOCK_CLOSE_PATTERN, parseMathBlockOpen } from './spec/math.js'
 import type { Block, FenceStyle, InlineContext } from './types.js'
 import {
   ATX,
@@ -146,10 +146,10 @@ export function parseBlockLines(lines: string[], ctx: InlineContext = EMPTY_CONT
 
     // 数式ブロック。コードフェンスより後に判定する（``` の中の $$ を数式として食べないため）
     const trimmed = line.trim()
-    const mathOpen = trimmed.startsWith('$$') ? trimmed.match(MATH_BLOCK_OPEN_PATTERN) : null
+    const mathOpen = parseMathBlockOpen(trimmed)
     if (mathOpen) {
-      if (mathOpen[1] !== undefined) {
-        push({ type: 'math', code: mathOpen[1].trim(), mathNotation: '$$1', raw: line }, i, i)
+      if (mathOpen.inline !== undefined) {
+        push({ type: 'math', code: mathOpen.inline, mathNotation: '$$1', raw: line }, i, i)
         i++
         continue
       }
@@ -305,19 +305,9 @@ function parseAtx(m: RegExpMatchArray, ctx: InlineContext): Block {
   const rest = m[3]!
   const spacing = rest.match(/^[ \t]*/)![0]
   let content = rest.slice(spacing.length)
-  let closing = ''
-  // 閉じの # 列（`## 見出し ##`）。中身が # だけなら中身ごと閉じとみなす（CommonMark）
-  const close = content.match(/(^|[ \t]+)#+[ \t]*$/)
-  if (close) {
-    closing = close[0]
-    content = content.slice(0, content.length - closing.length)
-  } else {
-    const trail = content.match(/[ \t]+$/)
-    if (trail) {
-      closing = trail[0]
-      content = content.slice(0, content.length - closing.length)
-    }
-  }
+  // 閉じの # 列（`## 見出し ##`）と末尾の空白を末尾から線形走査で外す（中身が # だけなら中身ごと閉じ、CommonMark）
+  const { body, closing } = extractAtxClosing(content)
+  content = body
   const parts = parseInline(content, ctx)
   const block: Block = { type: 'h', level: hashes.length, parts, text: partsToText(parts).trim() }
   if (indentRaw) block.indentRaw = indentRaw
@@ -325,6 +315,22 @@ function parseAtx(m: RegExpMatchArray, ctx: InlineContext): Block {
   if (spacing !== ' ' || content === '') block.spacing = spacing
   if (closing) block.closing = closing
   return block
+}
+
+function extractAtxClosing(content: string): { body: string; closing: string } {
+  let endNoSpace = content.length
+  while (endNoSpace > 0 && (content[endNoSpace - 1] === ' ' || content[endNoSpace - 1] === '\t')) endNoSpace--
+  let hashStart = endNoSpace
+  while (hashStart > 0 && content[hashStart - 1] === '#') hashStart--
+  if (hashStart < endNoSpace && (hashStart === 0 || content[hashStart - 1] === ' ' || content[hashStart - 1] === '\t')) {
+    let closeStart = hashStart
+    while (closeStart > 0 && (content[closeStart - 1] === ' ' || content[closeStart - 1] === '\t')) closeStart--
+    return { body: content.slice(0, closeStart), closing: content.slice(closeStart) }
+  }
+  if (endNoSpace < content.length) {
+    return { body: content.slice(0, endNoSpace), closing: content.slice(endNoSpace) }
+  }
+  return { body: content, closing: '' }
 }
 
 function parseQuote(qlines: string[], ctx: InlineContext, offset: number, depth: number): Block {

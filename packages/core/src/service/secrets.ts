@@ -19,7 +19,8 @@ export interface SecretFinding {
 
 const PATTERNS: ReadonlyArray<{ kind: string; re: RegExp }> = [
   // 見出しだけ（入力欄の placeholder や手順の説明）は通す。中身の base64 が続くときだけ
-  { kind: 'private key (PEM)', re: /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----[ \t]*\r?\n(?:[A-Za-z-]+: [^\n]*\r?\n)*\s*[A-Za-z0-9+/=]{40,}/g },
+  // ヘッダ行の値は \r を除外して \r?\n とのバックトラック（ReDoS）を防ぐ
+  { kind: 'private key (PEM)', re: /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----[ \t]*\r?\n(?:[A-Za-z-]+: [^\r\n]*\r?\n)*\s*[A-Za-z0-9+/=]{40,}/g },
   { kind: 'AWS access key id', re: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g },
   { kind: 'GitHub token', re: /\bgh[pousr]_[A-Za-z0-9]{36,}\b/g },
   { kind: 'GitHub fine-grained token', re: /\bgithub_pat_[A-Za-z0-9_]{60,}\b/g },

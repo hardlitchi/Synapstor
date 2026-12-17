@@ -13,7 +13,7 @@
 import { isFenceEnd, leadingWidth, listContentColumn, parseAlign, splitTableRow } from './block.js'
 import { formatDestination, parseDestination, serializeInline } from './inline.js'
 import { INCLUDE_PATTERN } from './spec/include.js'
-import { MATH_BLOCK_OPEN_PATTERN } from './spec/math.js'
+import { parseMathBlockOpen } from './spec/math.js'
 import { STYLE_MARK_PATTERN } from './spec/style.js'
 import type { Block, TableAlign } from './types.js'
 
@@ -94,7 +94,7 @@ function serializeBlock(block: Block, ordinal: number): string {
       return block.html ?? ''
     case 'def': {
       if (block.raw !== undefined) {
-        const m = block.raw.match(/^ {0,3}\[((?:[^\]\\\n]|\\.)+)\]:[ \t]*(.*)$/)
+        const m = block.raw.match(/^ {0,3}\[((?:[^\]\\\n]|\\.)+)\]:[ \t]*((?:[^ \t\n].*)?)$/)
         const d = m ? parseDestination(m[2]!) : null
         if (m && d && m[1] === block.label && d.href === block.href && d.title === block.title) return block.raw
       }
@@ -227,8 +227,8 @@ function serializeMath(block: Block): string {
     return serializeFenced(code, info, block)
   }
   if (block.mathNotation === '$$1' && !code.includes('\n')) {
-    const again = block.raw?.trim().match(MATH_BLOCK_OPEN_PATTERN)
-    return again && again[1]?.trim() === code ? block.raw! : `$$ ${code} $$`
+    const again = block.raw !== undefined ? parseMathBlockOpen(block.raw.trim()) : null
+    return again && again.inline === code ? block.raw! : `$$ ${code} $$`
   }
   const open = block.raw !== undefined && block.raw.trim() === '$$' ? block.raw : '$$'
   if (block.fence?.unclosed) return code === '' ? open : `${open}\n${code}`

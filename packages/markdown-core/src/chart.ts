@@ -320,7 +320,7 @@ export function parseNumber(cell: string): number | null {
   if (s === '') return null
   s = s.replace(/[０-９．－＋]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
   s = s.replace(/,/g, '').replace(/%$/, '').replace(/^\+/, '')
-  if (!/^-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$/.test(s)) return Number.NaN
+  if (!/^-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?$/.test(s)) return Number.NaN
   return Number(s)
 }
 

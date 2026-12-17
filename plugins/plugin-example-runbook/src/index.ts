@@ -23,7 +23,7 @@ export interface ChecklistStep {
   line: number
 }
 
-const STEP = /^\s*[-*+] \[( |x|X)\] (.+?)\s*$/
+const STEP = /^[-*+] \[( |x|X)\] (.+)$/
 
 /**
  * フェンスの中身を手順に分ける。手順でも空行でもない行は problems に入れる。
@@ -33,8 +33,9 @@ export function parseChecklist(source: string): { steps: ChecklistStep[]; proble
   const steps: ChecklistStep[] = []
   const problems: Diagnostic[] = []
   source.split(/\r?\n/).forEach((raw, line) => {
-    if (raw.trim() === '') return
-    const match = STEP.exec(raw)
+    const trimmed = raw.trim()
+    if (trimmed === '') return
+    const match = STEP.exec(trimmed)
     if (match) steps.push({ done: match[1] !== ' ', text: match[2]!, line })
     else problems.push({ severity: 'error', line, message: 'Each line must be a task: "- [ ] step" or "- [x] step"' })
   })

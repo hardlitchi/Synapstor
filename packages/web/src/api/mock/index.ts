@@ -1163,6 +1163,7 @@ export function createMockApi(): SynapstorApi {
           continue
         }
         const at = new Date().toISOString()
+        const matchesDomain = (domain: string) => host === domain || host.endsWith(`.${domain}`)
         if (host === 'x.com' || host === 'twitter.com') {
           // 見本の画像の URL（本物と同じ形。見本の dev サーバーは配らないので、画面の確認では差し替える）
           const img = (n: number, width: number, height: number, video: number | null = null) => ({
@@ -1173,10 +1174,11 @@ export function createMockApi(): SynapstorApi {
             loop: false,
           })
           items.push({ url, state: 'ok', provider: 'x', site_name: 'X', title: null, description: 'リンクカードの見本です。投稿の写真と動画も並べて出します。', author: 'synapstor', fetched_at: at, images: [img(1, 1200, 900), img(2, 1280, 720, 4)], media: 'video' })
-        } else if (host === 'youtu.be' || host.endsWith('youtube.com')) {
+        } else if (host === 'youtu.be' || matchesDomain('youtube.com')) {
           items.push({ url, state: 'ok', provider: 'youtube', site_name: 'YouTube', title: '動画の題名（見本）', description: null, author: 'チャンネル名', fetched_at: at, images: [{ url: `/api/link-cards/images/${'5'.repeat(64)}`, width: 480, height: 360, video_url: null, loop: false }], media: 'video' })
-        } else if (host.endsWith('qiita.com') || host.endsWith('example.com')) {
-          items.push({ url, state: 'ok', provider: 'og', site_name: host.endsWith('qiita.com') ? 'Qiita' : null, title: `${host} の記事の題名（見本）`, description: '取得したページの説明文がここに入ります。長い説明は 2 行で省きます。', author: null, fetched_at: at, images: host.endsWith('qiita.com') ? [{ url: `/api/link-cards/images/${'3'.repeat(64)}`, width: 1200, height: 630, video_url: null, loop: false }] : [], media: host.endsWith('qiita.com') ? 'photo' : null })
+        } else if (matchesDomain('qiita.com') || matchesDomain('example.com')) {
+          const isQiita = matchesDomain('qiita.com')
+          items.push({ url, state: 'ok', provider: 'og', site_name: isQiita ? 'Qiita' : null, title: `${host} の記事の題名（見本）`, description: '取得したページの説明文がここに入ります。長い説明は 2 行で省きます。', author: null, fetched_at: at, images: isQiita ? [{ url: `/api/link-cards/images/${'3'.repeat(64)}`, width: 1200, height: 630, video_url: null, loop: false }] : [], media: isQiita ? 'photo' : null })
         } else if (host.endsWith('.local')) {
           items.push({ url, state: 'blocked', provider: 'og', site_name: null, title: null, description: null, author: null, fetched_at: at, images: [], media: null })
         }

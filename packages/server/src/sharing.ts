@@ -270,7 +270,7 @@ export async function receiveMultipart(body: AsyncIterable<Uint8Array>, boundary
 
 /** `name="x"`、`filename="a.md"`、`filename*=UTF-8''a%20b.md`。 */
 function paramOf(disposition: string, key: string): string | null {
-  const escaped = key.replace('*', '\\*')
+  const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const quoted = new RegExp(`;\\s*${escaped}="((?:[^"\\\\]|\\\\.)*)"`, 'i').exec(disposition)
   if (quoted) return quoted[1]!.replace(/\\(.)/g, '$1')
   const bare = new RegExp(`;\\s*${escaped}=([^;\\s]+)`, 'i').exec(disposition)

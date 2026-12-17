@@ -278,13 +278,14 @@ export function embedPath(src: string): string | null {
   const raw = String(src ?? '').trim()
   if (!raw.startsWith('/') || raw.startsWith('//')) return null
   if (/^\/(?:files|api|n|p)(?:[/?#]|$)/.test(raw)) return null
-  let target = raw.replace(/[?#].*$/, '')
+  const cut = raw.search(/[?#]/)
+  let target = cut === -1 ? raw : raw.slice(0, cut)
   try {
     target = decodeURIComponent(target)
   } catch {
     return null
   }
-  const path = `/${target.replace(/^\/+/, '').replace(/\/+$/, '').replace(/\.md$/i, '')}`
+  const path = `/${trimSlashes(target).replace(/\.md$/i, '')}`
   if (path === '/' || path.split('/').some((seg) => seg === '.' || seg === '..')) return null
   return path
 }
@@ -342,11 +343,73 @@ export function validateFences(body: string): (FenceIssue & { lang: string; bloc
   return out
 }
 
+function trimSlashes(value: string): string {
+  let start = 0
+  let end = value.length
+  while (start < end && value.charCodeAt(start) === 47) start++
+  while (end > start && value.charCodeAt(end - 1) === 47) end--
+  return start === 0 && end === value.length ? value : value.slice(start, end)
+}
+
+/** `<!-- ... -->` を線形走査で空白に置き換える（閉じの無い `<!--` の繰り返しによるバックトラックを避ける）。 */
+function stripHtmlComments(html: string): string {
+  let out = ''
+  let from = 0
+  while (from < html.length) {
+    const start = html.indexOf('<!--', from)
+    if (start === -1) {
+      out += html.slice(from)
+      break
+    }
+    const end = html.indexOf('-->', start + 4)
+    if (end === -1) {
+      out += html.slice(from)
+      break
+    }
+    out += `${html.slice(from, start)} `
+    from = end + 3
+  }
+  return out
+}
+
+/** `<script>…</script>` と `<style>…</style>` を線形走査で空白に置き換える。 */
+function stripRawElements(html: string): string {
+  const lower = html.toLowerCase()
+  let out = ''
+  let from = 0
+  let noScriptClose = false
+  let noStyleClose = false
+  while (from < html.length) {
+    const s1 = noScriptClose ? -1 : lower.indexOf('<script', from)
+    const s2 = noStyleClose ? -1 : lower.indexOf('<style', from)
+    const start = s1 === -1 ? s2 : s2 === -1 ? s1 : Math.min(s1, s2)
+    if (start === -1) {
+      out += html.slice(from)
+      break
+    }
+    const isScript = start === s1
+    const tag = isScript ? 'script' : 'style'
+    const boundary = lower[start + 1 + tag.length]
+    if (boundary !== undefined && /[a-z0-9_-]/i.test(boundary)) {
+      out += html.slice(from, start + 1)
+      from = start + 1
+      continue
+    }
+    const close = lower.indexOf(`</${tag}>`, start + 1 + tag.length)
+    if (close === -1) {
+      if (isScript) noScriptClose = true
+      else noStyleClose = true
+      continue
+    }
+    out += `${html.slice(from, start)} `
+    from = close + tag.length + 3
+  }
+  return out
+}
+
 /** 生の HTML からタグを外して文字だけにする（検索用。表示には使わない）。 */
 function htmlToText(html: string): string {
-  return html
-    .replace(/<!--[\s\S]*?-->/g, ' ')
-    .replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, ' ')
+  return stripRawElements(stripHtmlComments(html))
     .replace(/<[^>]*>/g, ' ')
     .replace(/&(?:[a-zA-Z][a-zA-Z0-9]{1,31}|#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6});/g, (e) => decodeEntity(e))
     .replace(/[ \t]+/g, ' ')

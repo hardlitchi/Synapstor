@@ -10,7 +10,7 @@ import { ManualClock } from '../util/clock.js'
 import { cleanText, urlKey } from './clean.js'
 import { fetchCard, type Fetcher } from './fetch-card.js'
 import { decodeHtml, parseHead } from './parse.js'
-import { providerFor } from './providers.js'
+import { providerFor, tweetText } from './providers.js'
 
 const owner: Principal = parseActor('human:alice', { sponsor: 'human:alice', isOwner: true })
 const agent = parseActor('agent:claude-code')
@@ -53,6 +53,8 @@ describe('サイト別', () => {
   it('X は oEmbed の html を描かず、本文の文字だけを取り出す', async () => {
     const fetcher: Fetcher = async () => ({ ...html(JSON.stringify({ author_name: 'jack', html: '<blockquote class="twitter-tweet"><p lang="en" dir="ltr">just setting up my <a href="x">twttr</a> &amp; more</p>&mdash; jack (@jack) <a href="y">March 21, 2006</a></blockquote>' })), contentType: 'application/json' })
     expect(await fetchCard('https://x.com/jack/status/20', {}, fetcher)).toMatchObject({ state: 'ok', provider: 'x', author: 'jack', description: 'just setting up my twttr & more', site_name: 'X' })
+    // 入れ子のタグや閉じない `<` が混ざっても `<script` 断片を残さない
+    expect(tweetText('<p>a<scr<script>ipt>b<br/>c<script</p>')).toBe('aiptb c')
   })
 
   it('HTML でない・失敗・LAN 宛ては中身を持たない', async () => {

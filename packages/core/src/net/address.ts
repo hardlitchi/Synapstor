@@ -39,15 +39,22 @@ for (const [net, prefix] of [
   ['ff00::', 8], // マルチキャスト
 ] as const) V6_DENY.addSubnet(net, prefix, 'ipv6')
 
+/** IPv6 のゾーン識別子（`%eth0` 等）を線形走査で外す。 */
+function stripZoneId(address: string): string {
+  const at = address.indexOf('%')
+  return at === -1 ? address : address.slice(0, at)
+}
+
 /** IPv6 の文字列を 16 バイトに展開する。読めなければ null。 */
 export function expandIpv6(address: string): number[] | null {
-  let text = address.toLowerCase().replace(/%.*$/, '')
-  // 末尾がドット表記の IPv4 なら 16 進 2 語に直す
-  const dotted = /(\d+\.\d+\.\d+\.\d+)$/.exec(text)
-  if (dotted) {
-    if (isIP(dotted[1]!) !== 4) return null
-    const [a, b, c, d] = dotted[1]!.split('.').map(Number) as [number, number, number, number]
-    text = text.slice(0, -dotted[1]!.length) + `${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`
+  let text = stripZoneId(address.toLowerCase())
+  // 末尾がドット表記の IPv4 なら 16 進 2 語に直す（最後の `:` より後ろだけを見てバックトラックを避ける）
+  const tailStart = text.lastIndexOf(':') + 1
+  const tailPart = text.slice(tailStart)
+  if (tailPart.includes('.')) {
+    if (!/^\d{1,3}(?:\.\d{1,3}){3}$/.test(tailPart) || isIP(tailPart) !== 4) return null
+    const [a, b, c, d] = tailPart.split('.').map(Number) as [number, number, number, number]
+    text = text.slice(0, tailStart) + `${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`
   }
   const halves = text.split('::')
   if (halves.length > 2) return null
@@ -87,5 +94,5 @@ export function isPublicAddress(address: string): boolean {
   if (!bytes) return false
   const v4 = embeddedIpv4(bytes)
   if (v4) return isPublicAddress(v4)
-  return !V6_DENY.check(address.replace(/%.*$/, ''), 'ipv6')
+  return !V6_DENY.check(stripZoneId(address), 'ipv6')
 }

@@ -58,6 +58,13 @@ describe('秘密らしい文字列の検出', () => {
     expect(newSecrets(`a ${FAKE.github} ${FAKE.aws}`, `old ${FAKE.github}`).map((f) => f.kind)).toEqual(['AWS access key id'])
     expect(maskSecret(FAKE.github)).toBe('ghp_…(44 chars)')
   })
+
+  it('PEM ヘッダ風の長い繰り返しでもバックトラックで止まらない', () => {
+    const pathological = `-----BEGIN PRIVATE KEY-----\n-: ${'\r\n-: '.repeat(200)}!`
+    const started = performance.now()
+    expect(findSecrets(pathological)).toEqual([])
+    expect(performance.now() - started).toBeLessThan(500)
+  })
 })
 
 describe('書き込みでの拒否', () => {

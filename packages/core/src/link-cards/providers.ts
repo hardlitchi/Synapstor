@@ -54,5 +54,26 @@ export function providerFor(raw: string): ProviderTarget {
 export function tweetText(html: string): string | null {
   const p = /<p\b[^>]*>([\s\S]*?)<\/p>/i.exec(html)?.[1]
   if (p === undefined) return null
-  return p.replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]*>/g, '')
+  return stripHtmlTags(p.replace(/<br\s*\/?>/gi, ' '))
+}
+
+/**
+ * 文字列から `<…>` のタグ区間を 1 パスで外す（プレーンテキスト抽出用）。
+ * 正規表現の 1 回置換だと `<scr<script>ipt>` のような入れ子や閉じない `<` が残りうるため、
+ * 文字走査で `<` から `>` までを飛ばす。
+ */
+function stripHtmlTags(text: string): string {
+  let out = ''
+  let inTag = false
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]!
+    if (ch === '<') {
+      inTag = true
+    } else if (ch === '>') {
+      if (inTag) inTag = false
+    } else if (!inTag) {
+      out += ch
+    }
+  }
+  return out
 }

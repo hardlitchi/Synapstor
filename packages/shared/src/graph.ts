@@ -108,8 +108,14 @@ function overview(nodes: readonly GraphNode[], edges: readonly GraphEdge[]): Gra
   return nodes.map(({ depth: _depth, ...node }) => node).sort((a, b) => (degree.get(b.id) ?? 0) - (degree.get(a.id) ?? 0) || compare(a.path, b.path))
 }
 
+function trimTrailingSlashes(value: string): string {
+  let end = value.length
+  while (end > 0 && value.charCodeAt(end - 1) === 47) end--
+  return end === value.length ? value : value.slice(0, end)
+}
+
 function nodeFilter(selection: GraphSelection): (node: GraphNode) => boolean {
-  const prefix = selection.pathPrefix ? selection.pathPrefix.replace(/\/+$/, '') : ''
+  const prefix = selection.pathPrefix ? trimTrailingSlashes(selection.pathPrefix) : ''
   return (node) => {
     if (node.status === 'archived') return false
     if (selection.kind && node.kind !== selection.kind) return false

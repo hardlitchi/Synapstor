@@ -122,7 +122,7 @@ export function removeFileReferences(body: string, id: string): FileRefResult {
       .filter((line) => {
         if (!line.includes(mark)) return true
         // 印のほかに残るのが空白・リストの印・引用の `>` だけなら、その行は画像のためだけの行だった
-        return !/^[ \t>]*(?:[-*+]|\d{1,9}[.)])?[ \t]*\n?$/.test(line.split(mark).join(''))
+        return !/^[ \t>]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]*)?\n?$/.test(line.split(mark).join(''))
       })
       .map((line) => line.split(mark).join(''))
       .join('')
