@@ -487,7 +487,7 @@
               },
               "diff": {
                 "type": "string",
-                "description": "Unified diff against base_rev body, for patch"
+                "description": "Unified diff against base_rev body, for patch. Hunk headers need line numbers: @@ -12,3 +12,4 @@"
               },
               "new_path": {
                 "type": "string",
