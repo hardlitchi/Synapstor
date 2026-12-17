@@ -18,6 +18,7 @@ import { enhanceTables, type TableState } from '@/render/tableControls'
 import type { TableSignature } from '@/render/tableSort'
 import { useKnowledgeStore } from '@/stores/knowledge'
 import AttachmentFigure from './AttachmentFigure.vue'
+import ChartFigure from './ChartFigure.vue'
 import MathFigure from './MathFigure.vue'
 import MermaidFigure from './MermaidFigure.vue'
 import WireframeFigure from './WireframeFigure.vue'
@@ -306,6 +307,16 @@ function mountFigures(): void {
     const host = document.createElement('div')
     placeholder.replaceWith(host)
     const vnode = h(WireframeFigure, { code: placeholder.textContent ?? '' })
+    vnode.appContext = appContext
+    render(vnode, host)
+    hosts.push(host)
+  }
+
+  // 表とグラフも原文だけを渡す。CSV の読み込みと SVG は ChartFigure が組む（decisions §60）
+  for (const placeholder of Array.from(el.querySelectorAll<HTMLElement>('pre.chart'))) {
+    const host = document.createElement('div')
+    placeholder.replaceWith(host)
+    const vnode = h(ChartFigure, { code: placeholder.textContent ?? '' })
     vnode.appContext = appContext
     render(vnode, host)
     hosts.push(host)

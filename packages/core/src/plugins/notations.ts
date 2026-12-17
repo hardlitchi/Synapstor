@@ -1,4 +1,4 @@
-import { GHERKIN_HINT, parseGherkin, parseWireframe, summarizeGherkin, summarizeWireframe, WIREFRAME_HINT } from '@synapstor/markdown-core'
+import { CHART_HINT, GHERKIN_HINT, parseGherkin, summarizeChart, validateChart as validateChartSource, parseWireframe, summarizeGherkin, summarizeWireframe, WIREFRAME_HINT } from '@synapstor/markdown-core'
 import katex from 'katex'
 import { definePlugin, type Diagnostic } from './host.js'
 
@@ -20,6 +20,8 @@ import { definePlugin, type Diagnostic } from './host.js'
  *   （知らない部品も箱として描けるため）。describe_schema に短い文法（hint）を載せる。
  * - gherkin（decisions §55）: 仕様の受け入れ条件。行単位の軽い parser（markdown-core）でシナリオの形を見て warning を返す。
  *   Cucumber で実行できるかは見ない（step の定義はコード側にあるため）。
+ * - chart（decisions §60）: CSV から表とグラフ。指定と本文に直に書いた CSV を markdown-core で読み、列の名前違い・
+ *   数値でないセル・上限超えを warning で返す。添付の CSV（data: /files/…）は置き場を読まない（Web が描くときに同じ検査を出す）。
  * - 構成図の ```deps（旧 decisions §36）は 2026-12-03 に引退した（§46）。今の ```deps はただのコードブロック。
  */
 
@@ -28,6 +30,14 @@ export function validateWireframe(source: string): Diagnostic[] {
   return parseWireframe(source).issues.map((issue) => ({
     severity: 'warning' as const,
     message: `wireframe: ${issue.message}`,
+    ...(issue.line !== undefined ? { line: issue.line - 1 } : {}),
+  }))
+}
+
+export function validateChart(source: string): Diagnostic[] {
+  return validateChartSource(source).map((issue) => ({
+    severity: 'warning' as const,
+    message: `chart: ${issue.message}`,
     ...(issue.line !== undefined ? { line: issue.line - 1 } : {}),
   }))
 }
@@ -77,6 +87,7 @@ export const builtinNotationsPlugin = definePlugin({
     ctx.registerNotation({ fence: 'math', validate: (source, context) => validateTex(source, context?.inline !== true) })
     ctx.registerNotation({ fence: 'mermaid', summarize: summarizeMermaid })
     ctx.registerNotation({ fence: 'wireframe', validate: validateWireframe, summarize: summarizeWireframe, hint: WIREFRAME_HINT })
+    ctx.registerNotation({ fence: 'chart', validate: validateChart, summarize: summarizeChart, hint: CHART_HINT })
     ctx.registerNotation({ fence: 'gherkin', validate: validateGherkin, summarize: summarizeGherkin, hint: GHERKIN_HINT })
   },
 })

@@ -1,5 +1,6 @@
 import type { DesignView, ExportPreviewNode, FileRecord, GetNodeResponse } from '@synapstor/shared'
 import { createApp, nextTick } from 'vue'
+import { buildChartModel, CHART_LIMITS, parseChartSpec, parseCsv } from '@synapstor/markdown-core'
 
 import { api } from '@/api'
 import WireframeFigure from '@/components/render/WireframeFigure.vue'
@@ -30,6 +31,8 @@ import {
   svgDataUri,
   type ExportSection,
 } from '@/render/shareHtml'
+import { renderChartSvg } from '@/render/chart'
+import { loadChartCsv } from '@/render/chartData'
 import { buildSlideExportDocument, type ExportSlide } from '@/render/shareSlidesHtml'
 import { splitSlides } from '@/render/slides'
 
@@ -39,7 +42,7 @@ import { splitSlides } from '@/render/slides'
  * =============================================================================
  * preview の一覧の id で GET /api/nodes/:id を読み、画面と同じ描画（markdown-core → DOMPurify）を通してから、
  * 画面では Vue の部品が載る差し込み口を「部品の要らない静的なもの」に置き換える:
- *   mermaid → 描いた SVG を data: の <img>、数式 → KaTeX の MathML、ワイヤーフレーム → 部品が組んだ DOM の写し、
+ *   mermaid・```chart のグラフ → 描いた SVG を data: の <img>、数式 → KaTeX の MathML、ワイヤーフレーム → 部品が組んだ DOM の写し、
  *   添付の画像 → data:（10MB まで）、動画・音声 → 選んだときだけ data: の <video> / <audio>（decisions §39）、
  *   外部の画像 → リンクの文字、ノード間のリンク → 文書内のアンカー。
  * 最後に sanitizeExportHtml を通し、組み立ては render/shareHtml.ts の純粋な関数に任せる。
@@ -273,6 +276,7 @@ async function finalizeRoot(
   await rewriteMermaid(root)
   rewriteMath(root)
   await rewriteWireframes(root)
+  await rewriteCharts(root, counters)
   return sanitizeExportHtml(root.innerHTML)
 }
 
@@ -576,6 +580,80 @@ function rewriteMath(root: HTMLElement): void {
       host.append(code)
     }
     el.replaceWith(host)
+  }
+}
+
+/**
+ * ```chart（decisions §60）。グラフは画面と同じ render/chart.ts の SVG を data: の <img>（mermaid と同じ。<style> も
+ * スクリプトも持たない）、type: table は表の DOM（文字は textContent）にする。添付の CSV は書き出しの画面で選んだときだけ読む
+ * （選ばなかった添付の中身を、グラフの形で持ち出さないため）。
+ */
+async function rewriteCharts(root: HTMLElement, counters: MediaCounters): Promise<void> {
+  const doc = root.ownerDocument
+  for (const pre of Array.from(root.querySelectorAll<HTMLElement>('pre.chart'))) {
+    const code = pre.textContent ?? ''
+    const { spec } = parseChartSpec(code)
+    let text: string | null = spec.inline
+    if (text === null && spec.data) {
+      if (counters.only && !counters.only.has(spec.data.id)) {
+        pre.replaceWith(noteOf(doc, `［グラフ: ${spec.title || spec.data.name} — データの添付を選ばなかったので入れていません］`))
+        counters.skippedMedia += 1
+        continue
+      }
+      try {
+        text = await loadChartCsv(spec.data.url)
+      } catch {
+        pre.replaceWith(noteOf(doc, `［グラフ: ${spec.title || spec.data.name} — データを読めませんでした］`))
+        continue
+      }
+    }
+    if (text === null) {
+      pre.replaceWith(noteOf(doc, '［グラフ: データがありません］'))
+      continue
+    }
+    const { table } = parseCsv(text)
+    const { model } = buildChartModel(spec, table)
+    const figure = doc.createElement('figure')
+    figure.className = 'export-figure'
+    if (spec.type === 'table') {
+      const tableEl = doc.createElement('table')
+      const headRow = doc.createElement('tr')
+      for (const name of table.header) {
+        const th = doc.createElement('th')
+        th.textContent = name
+        headRow.append(th)
+      }
+      const thead = doc.createElement('thead')
+      thead.append(headRow)
+      const tbody = doc.createElement('tbody')
+      for (const row of table.rows.slice(0, CHART_LIMITS.tableMaxRows)) {
+        const tr = doc.createElement('tr')
+        for (const cell of row) {
+          const td = doc.createElement('td')
+          td.textContent = cell
+          tr.append(td)
+        }
+        tbody.append(tr)
+      }
+      tableEl.append(thead, tbody)
+      figure.append(tableEl)
+      const hidden = table.rows.length - CHART_LIMITS.tableMaxRows
+      if (hidden > 0) figure.append(noteOf(doc, `ほか ${hidden} 行`))
+    } else if (model.series.length > 0 && model.labels.length > 0) {
+      const img = doc.createElement('img')
+      img.src = svgDataUri(renderChartSvg(model).svg)
+      img.alt = [spec.title, 'グラフ'].filter(Boolean).join(' ')
+      figure.append(img)
+    } else {
+      pre.replaceWith(noteOf(doc, '［グラフ: 描ける数値がありません］'))
+      continue
+    }
+    if (spec.title) {
+      const caption = doc.createElement('figcaption')
+      caption.textContent = spec.title
+      figure.append(caption)
+    }
+    pre.replaceWith(figure)
   }
 }
 

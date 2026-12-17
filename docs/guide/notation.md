@@ -1,6 +1,6 @@
 # Markdown 記法ガイド
 
-Synapstor の本文で使える記法の正本（入口と基本）。KB の `/manual/synapstor/notation` はここから作る（§44）。図（システムの構成図も）は [notation-diagrams.md](notation-diagrams.md)。
+Synapstor の本文で使える記法の正本（入口と基本）。KB の `/manual/synapstor/notation` はここから作る（§44）。図（構成図・表とグラフも）は [notation-diagrams.md](notation-diagrams.md)。
 
 本文は **GitHub 互換の Markdown（GFM）に、数式・図・アラートを足したもの**です。原文のまま保存され（版は追記のみ）、Web が描画します。MCP の `fetch_node` とミラー（`mirror/<path>.md`）では記法は原文のままです。「書き方」は原文、「表示例」は Synapstor の Web で描かれる形（GitHub では一部がコード表示になります）。
 
@@ -13,7 +13,7 @@ Synapstor の本文で使える記法の正本（入口と基本）。KB の `/m
 | 数式 | `$…$`、`$$…$$`、```` ```math ```` | あり（組めなければ警告） |
 | 流れ図など | ```` ```mermaid ```` | なし（描けなくても警告は出ない） |
 | 画面の案 | ```` ```wireframe ```` | あり（警告） |
-| システムの構成 | ```` ```mermaid ````（flowchart） | なし |
+| データの表とグラフ | ```` ```chart ```` | あり（警告） |
 | ほかのノードへのリンク | `[名前](/パス)`、`[[パス]]` | なし |
 | 画像・動画・PDF | `![説明](/files/<id>/<名前>)` | なし |
 | 表・段落だけの見た目 | [型の印](notation-style.md) | あり（警告） |

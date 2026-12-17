@@ -1,6 +1,6 @@
 # 図の書き方
 
-Synapstor の本文に書く図（mermaid・wireframe）の正本。KB の `/manual/synapstor/notation/diagrams` はこのファイルから作られる。入口は [notation.md](notation.md)。
+Synapstor の本文に書く図（mermaid・wireframe・chart）の正本。KB の `/manual/synapstor/notation/diagrams` はこのファイルから作られる。入口は [notation.md](notation.md)。
 
 図はコードブロックの**名前**で描き分けます。生の HTML・SVG は描かれません。
 
@@ -8,6 +8,7 @@ Synapstor の本文に書く図（mermaid・wireframe）の正本。KB の `/man
 | --- | --- | --- | --- |
 | 流れ・順序・状態・日程 | `mermaid` | なし | 図。押すと全画面で拡大・移動 |
 | 画面・フォームの配置 | `wireframe` | 警告 | 部品の絵 |
+| 数値の表とグラフ（CSV） | `chart` | 警告 | 棒・折れ線・面・円・散布図・表 |
 | 受け入れ条件（仕様） | `gherkin` | 警告 | コード（書き方は [/manual/synapstor/spec-writing](/manual/synapstor/spec-writing)） |
 | システムの部品・連携 | `mermaid`（flowchart） | なし | 図。押すと全画面で拡大・移動 |
 
@@ -105,6 +106,45 @@ screen ログイン device=mobile
 - 誤りは警告で返ります（書き込みは通ります）。例: 一覧に無い部品は `wireframe: unknown part "textbox"; drawn as a plain box`。`button primary を選ぶ` は `primary` が旗になるので `button "primary を選ぶ"` と書きます。字下げは空白で。
 - 警告があると、Web では図の下に「書き方の注意 N 件」が出ます。
 
+## chart（表とグラフ）
+
+レポートの数値は **CSV と描き方の指定**で書きます。先頭に `key: value` の行、空行、その後に CSV（1 行目が見出し）。数値は原文のままなので、エージェントが読み書きでき、版の差分にも出ます。
+
+````markdown
+```chart
+type: bar
+title: 月別の売上
+x: 月
+y: 売上, 費用
+unit: 万円
+
+月,売上,費用
+1月,120,80
+2月,"1,350",90
+3月,150,100
+```
+````
+
+```chart
+type: bar
+title: 月別の売上
+x: 月
+y: 売上, 費用
+unit: 万円
+
+月,売上,費用
+1月,120,80
+2月,"1,350",90
+3月,150,100
+```
+
+- `type`: `bar`（棒）`line`（折れ線）`area`（面）`pie`（円）`scatter`（散布図、x も数値）`table`（表だけ）。`stack: true` で棒・面を積みます。
+- `x` は横軸（円は区分）の列、`y` は値の列（`,` 区切り）。省くと x は 1 列目、y は数値の列すべて。系列は 8 本まで（散布図は 3 本）、縦軸は 1 本です。
+- **大きなデータは添付**にします。CSV を上げて（Web・`synapstor attach`・MCP の `attach_file`）、CSV の代わりに `data: /files/<id>/sales.csv` と書きます。Web が読める CSV は 4MB・5000 行まで、表に出すのは 500 行まで。Shift_JIS の CSV も読めます。
+- 数値の `1,234`（`"` で囲む）・`12%`・全角数字は読めます。空のセルは欠け（線は途切れ、棒は描かない）。
+- Web ではグラフの下に「データを表で見る」が付き、点や棒に指を置くと値が出ます。HTML・スライドの書き出しでは画像（表は表）になります。
+- 列名の誤り・数値でないセル・知らない key は警告で返ります（例: `chart: y column "売り上げ" not found (columns: 月, 売上, 費用)`）。添付の CSV の中身は書き込み時には見ず、Web の「書き方の注意」に出ます。
+
 ## システムの構成図
 
 サービス・DB・外部サービスのつながりは mermaid の `flowchart` で描きます。箱の形で種類を、矢印のラベルで手段（API・DB・ファイルなど）を書き分けます。向きは「呼ぶ側 → 呼ばれる側」にそろえます。
@@ -134,6 +174,7 @@ flowchart LR
 ## 根拠
 
 - `packages/markdown-core/src/wireframe.ts`: wireframe の parser（書き込み時の検査と Web が共用）
+- `packages/markdown-core/src/chart.ts`: chart の指定と CSV の parser（書き込み時の検査と Web が共用）。SVG は `packages/web/src/render/chart.ts`
 - `packages/core/src/plugins/notations.ts`: 図の記法の登録・検査・畳み
 - `packages/web/src/composables/useMermaid.ts`: mermaid の描画設定
 - `packages/core/src/service/notation-guide.test.ts`: このガイドの例を検査するテスト

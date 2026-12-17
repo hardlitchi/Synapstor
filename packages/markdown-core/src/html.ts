@@ -169,6 +169,8 @@ class Renderer {
         if (b.lang === 'mermaid') return `<pre class="mermaid">${code}</pre>`
         // ワイヤーフレームも差し込み口だけ。Web が parseWireframe の木から部品を組む（decisions §25）
         if (b.lang === 'wireframe') return `<pre class="wireframe">${code}</pre>`
+        // グラフと表も差し込み口だけ。Web が CSV を読んで SVG と表を組む（decisions §60）
+        if (b.lang === 'chart') return `<pre class="chart">${code}</pre>`
         const lang = classToken(b.lang ?? '')
         return lang ? `<pre><code class="language-${lang}">${code}</code></pre>` : `<pre><code>${code}</code></pre>`
       }
