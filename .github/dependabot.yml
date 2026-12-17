@@ -8,6 +8,15 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # web だけ TypeScript 5.x を持つ（vue-tsc が TypeScript 7 で動かない。packages/web/scripts/vue-tsc.cjs）。
+      # 大きな版上げは型検査が必ず落ちるので PR を出させず、vue-tsc が 7 に対応したら外す。
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+      # Hono 5 は経路の書きかたの互換を切っている（UnsupportedPathError など）。上げるときは
+      # server の経路を見直す作業として別に行う。
+      - dependency-name: hono
+        update-types: [version-update:semver-major]
   - package-ecosystem: github-actions
     directory: /
     schedule:
