@@ -1,6 +1,6 @@
 import { fileLabel, fileUrl, type FileRecord, type MutationOp, type ValidationIssue } from '@synapstor/shared'
 import { removeFileReferences, replaceFileReferences } from '@synapstor/markdown-core'
-import { applyPatch, createTwoFilesPatch, diffLines } from 'diff'
+import { applyPatch, createTwoFilesPatch, diffLines, parsePatch } from 'diff'
 import type { MarkdownAnalyzer } from '../markdown/analyzer.js'
 import { truncateWithMarker } from '../util/text.js'
 
@@ -77,13 +77,8 @@ export function applyOps(body: string, path: string, ops: MutationOp[], analyzer
       case 'patch': {
         if (!op.diff) return void issues.push({ path: at(index, 'diff'), message: 'patch needs diff (unified diff)' })
         const patched = safeApplyPatch(current, op.diff)
-        if (patched === false) {
-          return void issues.push({
-            path: at(index, 'diff'),
-            message: 'diff does not apply to the current body. Re-read with fetch_node and rebuild the diff, or use replace_section',
-          })
-        }
-        current = patched
+        if (!patched.ok) return void issues.push({ path: at(index, 'diff'), message: patched.message })
+        current = patched.body
         return
       }
       case 'move': {
@@ -132,12 +127,23 @@ function noReference(id: string, remaining: number): string {
     : `attachment ${id} is not referenced in the body (see the attachments list in fetch_node)`
 }
 
-function safeApplyPatch(body: string, diff: string): string | false {
+type PatchResult = { ok: true; body: string } | { ok: false; message: string }
+
+const PATCH_NOT_APPLIED = 'diff does not apply to the current body. Re-read with fetch_node and rebuild the diff, or use replace_section'
+const PATCH_NO_HUNKS =
+  'diff has no hunks. Each hunk needs a header with line numbers, e.g. "@@ -12,3 +12,4 @@" (a bare "@@" is not read as a hunk). Or use replace_section'
+
+function safeApplyPatch(body: string, diff: string): PatchResult {
   try {
-    return applyPatch(body, diff)
+    // diff@9 は行番号の無い `@@` を hunk と読まず、hunk 0 件のまま元の本文を返す（diff@8 は false を返していた）。
+    // そのまま成功扱いにすると、ほかの op と一緒に送られた patch だけが黙って落ちる。hunk が無い diff は先に断る
+    const hunks = parsePatch(diff).reduce((sum, file) => sum + file.hunks.length, 0)
+    if (hunks === 0) return { ok: false, message: PATCH_NO_HUNKS }
+    const patched = applyPatch(body, diff)
+    return patched === false ? { ok: false, message: PATCH_NOT_APPLIED } : { ok: true, body: patched }
   } catch {
-    // 壊れた diff（ヘッダ無し・行数の食い違い）は diff パッケージが投げる。失敗として扱う
-    return false
+    // 壊れた diff（行数の食い違い・複数ファイル）は diff パッケージが投げる。失敗として扱う
+    return { ok: false, message: PATCH_NOT_APPLIED }
   }
 }
 

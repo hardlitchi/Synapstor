@@ -483,6 +483,33 @@ describe('ops', () => {
     expect(error.extra.issues?.[1]?.message).toContain('流れ')
   })
 
+  it('行番号の無い @@ の patch は hunk 0 件として断り、ほかの op と一緒でも黙って落とさない', () => {
+    const { core, repos } = setup()
+    const node = core.createNode(human, { path: '/doc', kind: 'spec', tldr: 't', body: SPEC_BODY })
+    const bare = '--- a\n+++ b\n@@\n-PKCE を必須にする。\n+PKCE (S256) を必須にする。\n'
+    const alone = catchError(() =>
+      core.proposeMutation(human, { ref: node.node.id, base_rev: 1, reason: 'r', ops: [{ op: 'patch', diff: bare }], tldr_unchanged_ack: true }),
+    )
+    expect(alone.code).toBe('VALIDATION_FAILED')
+    expect(alone.extra.issues?.map((i) => i.path)).toEqual(['ops.0.diff'])
+    expect(alone.extra.issues?.[0]?.message).toContain('no hunks')
+
+    const mixed = catchError(() =>
+      core.proposeMutation(human, {
+        ref: node.node.id,
+        base_rev: 1,
+        reason: 'r',
+        ops: [{ op: 'replace_section', section: 'トークン', text: '鍵は KMS で渡す。\n' }, { op: 'patch', diff: bare }],
+        tldr_unchanged_ack: true,
+      }),
+    )
+    expect(mixed.code).toBe('VALIDATION_FAILED')
+    expect(mixed.extra.issues?.map((i) => i.path)).toEqual(['ops.1.diff'])
+    // replace_section の分だけが当たった版を作らない
+    expect(repos.nodes.findById(node.node.id)!.rev).toBe(1)
+    expect(repos.nodes.findById(node.node.id)!.body).toBe(SPEC_BODY)
+  })
+
   it('変更が何も無ければ VALIDATION_FAILED、使用中のパスへの移動も拒否', () => {
     const { core } = setup()
     const a = core.createNode(human, { path: '/a', kind: 'spec', tldr: 't', body: 'x' })

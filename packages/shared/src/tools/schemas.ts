@@ -138,7 +138,7 @@ export const MutationOp = z.object({
     .describe('replace_body(text) | replace_section(section,text) | append(text[,section]) | patch(diff) | move(new_path) | replace_file(file_id,new_file_id) | remove_file(file_id)'),
   section: z.string().max(200).optional().describe('Heading text or anchor of the target section'),
   text: z.string().optional().describe('New Markdown for replace_body / replace_section / append'),
-  diff: z.string().optional().describe('Unified diff against base_rev body, for patch'),
+  diff: z.string().optional().describe('Unified diff against base_rev body, for patch. Hunk headers need line numbers: @@ -12,3 +12,4 @@'),
   new_path: z.string().max(LIMITS.pathMaxChars).optional().describe('Destination path, for move'),
   file_id: z.string().regex(ULID_PATTERN).optional().describe('Attachment id in the body, for replace_file / remove_file'),
   new_file_id: z.string().regex(ULID_PATTERN).optional().describe('Id from attach_file, for replace_file'),
