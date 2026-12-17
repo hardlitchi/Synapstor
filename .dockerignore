@@ -1,0 +1,21 @@
+# ビルドに要らないもの・秘密を文脈に入れない（.env はトークンや秘密を含みうる）
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+.git
+.github
+.claude
+.env
+.env.*
+!.env.example
+.synapstor
+mirror
+data
+tls
+secrets
+backups
+*.db
+*.db-wal
+*.db-shm
+e2e-screenshots
+docs

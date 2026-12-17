@@ -1,0 +1,29 @@
+{
+  "name": "@synapstor/server",
+  "version": "0.0.0",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "description": "Hono: /api, /mcp, Web 配信",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "type-check": "tsc -b"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@simplewebauthn/server": "14.2.0",
+    "@synapstor/core": "*",
+    "@synapstor/mcp": "*",
+    "@synapstor/shared": "*",
+    "hono": "^4.13.27"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  // テスト（*.test.ts）の型検査用。各パッケージの tsc -b はテストを含めない（dist に出さないため）ので、
+  // ここで別に検査する。パッケージ間の import は tsc -b が作った dist の型を見る。
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "composite": false,
+    "declaration": false,
+    "declarationMap": false,
+    "sourceMap": false,
+    "incremental": false
+  },
+  "include": ["packages/*/src/**/*.test.ts", "plugins/*/src/**/*.test.ts", "vitest.config.ts"],
+  "exclude": ["packages/web/**"]
+}

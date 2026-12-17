@@ -1,0 +1,363 @@
+/* Hallmark · genre: editorial · macrostructure: Workbench / Long Document / Split Studio
+ * theme: custom (tuned) · vibe: "紙は本らしく、道具は静かに"
+ * paper oklch(98.6% 0.005 85) · accent oklch(62% 0.095 72) warm-gold
+ * display Cormorant Garamond · body Source Serif 4 · ui IBM Plex Sans
+ * axes: light-paper / classical-serif / warm-accent
+ * design-system: design.md · designed-as-app
+ * pre-emit critique: P5 H5 E4 S5 R5 V4
+ * ==========================================================================
+ *
+ * Synapstor のデザイントークン（vellum frontend/src/assets/tokens.css からコピーして持つ）
+ * --------------------------------------------------------------------------
+ * コピー元の commit と変えた点は packages/web/VELLUM.md にある。
+ * 変えたのは 3 つだけ: 書体をシステムの書体に落とした（外部の書体配信に
+ * 頼らない）、端末とスライドの配色を外した（Synapstor に無い）、
+ * エージェントの製品色を「外から与えられた配色」として足した。
+ *
+ * ここが**見た目の唯一の正**です。色・書体・余白・角丸・影・動きは、
+ * すべてこのファイルの CSS 変数を経由して使ってください。
+ *
+ * 【新しくコードを書く方へ】
+ *   - `#b68235` や `8px` を直接書かないでください。`var(--color-accent)`
+ *     `var(--space-2)` を使います。ここ 1 か所を直せば全画面に反映されます。
+ *   - 「なぜこの値なのか」は、packages/web/design.md に書いてあります。
+ *     値を変えたくなったら、先に design.md を読んでください。
+ *
+ * 【いちばん大事な約束】
+ *   このアプリの面は 2 層あります。
+ *     紙 (--color-paper) … 文書。いちばん明るく、いちばん暖かい
+ *     机 (--color-desk)  … ヘッダー・サイドバー・一覧・右カラム
+ *   **紙の色は文書にしか使いません。** サイドバーやダイアログを紙色にすると、
+ *   文書が机の上に載っているという構造が消えます。
+ * ========================================================================== */
+
+:root {
+  /* ==========================================================================
+   * 面 — 紙と机
+   * ======================================================================= */
+
+  --color-paper: oklch(98.6% 0.005 85); /* 文書の紙 */
+  --color-paper-2: oklch(96.8% 0.007 82); /* 紙の上の凹み（コード・引用の地） */
+
+  --color-desk: oklch(95% 0.004 80); /* 机（クローム全般） */
+  --color-desk-2: oklch(92.6% 0.005 78); /* 机の一段上（ポップオーバー・ダイアログ） */
+  --color-desk-3: oklch(89% 0.006 78); /* さらに一段（押下・入力欄の地） */
+
+  /* ==========================================================================
+   * 墨と灰 — すべて暖色寄り（H 60–85）
+   * 金のアクセントに冷たい灰を合わせると、理由の言えない違和感が出ます。
+   * ======================================================================= */
+
+  --color-ink: oklch(24% 0.012 60); /* 本文・見出し        紙比 15.8:1 */
+  --color-ink-2: oklch(38% 0.012 65); /* 副次テキスト        紙比  9.6:1 */
+  --color-muted: oklch(52% 0.01 70); /* 補足・件数・状態     紙比  5.3:1 ← 文字の下限 */
+
+  --color-control: oklch(62% 0.008 75); /* 入力欄の枠（UI 境界） 紙比  3.5:1 */
+  --color-rule-2: oklch(78% 0.007 76); /* ペイン間の境界 */
+  --color-rule: oklch(86% 0.006 78); /* ペイン内の細罫 */
+
+  /* ==========================================================================
+   * 色は 2 つだけ — 金と朱
+   * ======================================================================= */
+
+  /* 金。ブランド・選択・主操作。1 画面の 3% 以下に留めます。
+   * L62 は紙に対して 3.56:1 なので**枠線と大きい文字にしか使えません**。 */
+  --color-accent: oklch(62% 0.095 72);
+  /* 金の文字・フォーカスリング用。紙比 6.7:1。小さい文字はこちらを使います。 */
+  --color-accent-d: oklch(47% 0.098 68);
+  --color-accent-l: oklch(95.5% 0.028 82); /* 金の薄い地（タグ・選択行） */
+
+  /* 朱。破壊的操作とエラー。写本の朱書きに由来します。紙比 7.6:1。 */
+  --color-rubric: oklch(45% 0.13 25);
+  --color-rubric-l: oklch(95% 0.02 25); /* 朱の薄い地 */
+
+  --color-focus: var(--color-accent-d); /* フォーカスリングは必ずこれ */
+
+  /* ==========================================================================
+   * 別系統の色 — 金と朱の外側
+   * --------------------------------------------------------------------------
+   * 「色は 2 つだけ」は**このアプリが決める色**の話です。以下は自分で決めた色
+   * ではなく、外から与えられた配色をそのまま持つためのものです。
+   * 増やさないでください。新しい色が要るときは、まず金と朱で足りないか考えます。
+   * ======================================================================= */
+
+  /* アラートの配色。GitHub の記法（> [!NOTE] など）に対応するため、
+   * GitHub 自身の配色をそのまま使います。ここを勝手に金や朱へ寄せると、
+   * GitHub 上での見えかたと食い違います。 */
+  --color-alert-note: #2f81f7;
+  --color-alert-note-l: rgba(47, 129, 247, 0.08);
+  --color-alert-tip: #3fb950;
+  --color-alert-tip-l: rgba(63, 185, 80, 0.08);
+  --color-alert-important: #a371f7;
+  --color-alert-important-l: rgba(163, 113, 247, 0.08);
+  --color-alert-warning: #d29922;
+  --color-alert-warning-l: rgba(210, 153, 34, 0.08);
+  --color-alert-caution: #f85149;
+  --color-alert-caution-l: rgba(248, 81, 73, 0.08);
+
+  /* 覆い — 画面の上に載せる暗い面 */
+  --color-scrim-soft: rgba(0, 0, 0, 0.4); /* 内容を透かしたいモーダルの背後 */
+  --color-scrim: rgba(0, 0, 0, 0.5); /* モーダルの背後 */
+  --color-scrim-strong: rgba(20, 20, 22, 0.85); /* 全画面表示の背後 */
+  --color-tooltip: rgba(35, 35, 35, 0.92); /* ツールチップの地 */
+  --color-on-scrim: #ffffff; /* 覆いの上に載る文字・アイコン */
+
+  /* メディア面 — 画像や動画そのものを載せる地 */
+  --color-media-void: #000000; /* 動画の余白（黒で落とす） */
+  --color-media-mat: #ffffff; /* 画像の台紙 */
+  --color-media-checker: #f2f2f2; /* 透過を示す市松 */
+
+  /* 差分の地。GitHub の差分表示と同じ緑と赤の系統を、アラートの配色から借りる。
+   * 金を「足した行」に使うと「あなたの承認待ち」の合図と混ざるため、金と朱は使わない。 */
+  --color-diff-add: var(--color-alert-tip-l);
+  --color-diff-add-mark: #1a7f37;
+  --color-diff-del: var(--color-alert-caution-l);
+  --color-diff-del-mark: #cf222e;
+
+  /* エージェント製品の色（状況ダッシュボードのバッジ）。
+   * 金と朱はこのアプリが決める色だが、こちらは各社が決めている色で、
+   * 「どの製品のセッションか」を一瞥で見分けるためだけに使う（design.md）。
+   * 文字に使うときは -d（紙比 4.5:1 以上）、地は -l。 */
+  --color-vendor-claude: #c15f3c;
+  --color-vendor-claude-d: #9a4a2e;
+  --color-vendor-claude-l: rgba(193, 95, 60, 0.1);
+  --color-vendor-gemini: #3b78e7;
+  --color-vendor-gemini-d: #2a5cb8;
+  --color-vendor-gemini-l: rgba(59, 120, 231, 0.1);
+  --color-vendor-antigravity: #2f9e6e;
+  --color-vendor-antigravity-d: #1f7350;
+  --color-vendor-antigravity-l: rgba(47, 158, 110, 0.1);
+  --color-vendor-other: var(--color-control);
+  --color-vendor-other-d: var(--color-ink-2);
+  --color-vendor-other-l: var(--color-desk-2);
+
+  /* 印刷。紙に出すときは画面の色を使いません */
+  --color-print-paper: #ffffff;
+  --color-print-ink: #000000;
+  --color-print-rule: #cccccc;
+  --color-print-fill: #f0f0f0;
+
+  /* ==========================================================================
+   * 書体 — 3 つの register。これ以上増やさないでください（2+1 の上限）
+   * ======================================================================= */
+
+  /** 表題だけ。ワードマーク・文書タイトル・ガイド見出し。ボタンには使いません */
+  /* 書体はシステムの書体に落とす（design.md「書体」）。vellum の書体名を先頭に
+   * 残しているのは、手もとに入っていればそれが使われ、同じ組版に近づくため。
+   * ネットワークから書体を取りに行かない（オフライン・VPN 越しのスマホで
+   * 表示が止まらないように）。 */
+  --font-display: 'Cormorant Garamond', 'Noto Serif JP', 'Hiragino Mincho ProN', 'Yu Mincho', serif;
+  /** 文書の本文と節見出し、読み物 */
+  --font-body: 'Source Serif 4', 'Noto Serif JP', 'Hiragino Mincho ProN', 'Yu Mincho', serif;
+  /** クローム全般。ヘッダー・サイドバー・一覧・ボタン・状態・フォーム */
+  --font-ui: 'IBM Plex Sans', 'IBM Plex Sans JP', system-ui, -apple-system, 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans JP', sans-serif;
+  /** コード・パス・ソース欄（ui と同じ superfamily） */
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --weight-body: 400; /* 本文。UI も文書も既定はこれ */
+  --weight-display: 600; /* 和文は 700 を使いません。頁が黒くなります */
+  --weight-doc-head: 600;
+  --weight-ui-label: 500;
+  --weight-ui-strong: 600;
+
+  /* ==========================================================================
+   * サイズ — UI と文書で別のスケールを持ちます（用途が違うため）
+   * 1 画面で使ってよいのは 5 段まで。足りなければ太さか色で差をつけます。
+   * ======================================================================= */
+
+  /* クローム。1.08 刻みの細かい段 */
+  --text-2xs: 11px; /* 大文字ラベル（kicker）専用。本文には使いません */
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px; /* クロームの既定 */
+  --text-md: 15px;
+
+  /* 文書。1.25（長三度） */
+  --doc-sm: 14px;
+  --doc-base: 16.5px; /* 本文。読むための下限 */
+  --doc-lg: 20px; /* h3 */
+  --doc-xl: 25px; /* h2 */
+  --doc-2xl: 33px;
+  --doc-title: clamp(2rem, 1.4rem + 1.8vw, 2.75rem); /* 文書タイトル 32→44px */
+
+  --leading-doc: 1.9;
+  --leading-ui: 1.55;
+  --leading-display: 1.15;
+
+  /* ==========================================================================
+   * 余白 — 4pt の整数スケール
+   * 非整数だと罫線がサブピクセルに乗って滲みます
+   * ======================================================================= */
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 48px;
+  --space-12: 64px;
+
+  /* ==========================================================================
+   * 角丸
+   * ======================================================================= */
+
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 8px;
+  --radius-xl: 16px; /* 大きな図版・アップロード枠 */
+  --radius-2xl: 24px; /* メディアの操作帯 */
+  --radius-round: 50%; /* 円（アバター・状態の点） */
+
+  /* ==========================================================================
+   * 線幅 — 罫は 1px。太らせるのは「いま選んでいるもの」の合図のときだけ
+   * ======================================================================= */
+
+  --border-hairline: 1px;
+  --border-thick: 2px;
+  --border-marker: 3px; /* 引用・アラートの左の縦罫 */
+  --border-marker-lg: 4px; /* アラートの左の縦罫（太いほう） */
+  --border-band: 6px; /* スライドの上下の帯 */
+
+  /* ==========================================================================
+   * 寸法 — 余白ではなく「もの」の大きさ
+   * --------------------------------------------------------------------------
+   * 余白（--space-*）は 4pt の階段ですが、こちらは違います。アイコンや操作の
+   * 高さは 4pt に乗せると窮屈になったり、逆に間延びしたりするからです。
+   * ここは**役割で名前を付け、値はその役割の実測に合わせます**。
+   *
+   * 新しい寸法が要るとき、まず既存の役割で足りないか見てください。
+   * 「この画面だけ 3px 大きい」は、たいてい理由がありません。
+   * ======================================================================= */
+
+  /* 点と線 */
+  --size-hairline: 1px; /* 罫の太さ（height: 1px の区切り） */
+  --size-rule-thick: 2px;
+  --size-dot-sm: 4px;
+  --size-dot: 6px; /* 状態の点・つまみ */
+  --size-dot-lg: 8px;
+
+  /* アイコン */
+  --size-icon-sm: 14px;
+  --size-icon: 16px; /* 既定 */
+  --size-icon-lg: 20px;
+
+  /* 操作の高さ（行・ボタン・アバター） */
+  --size-control-xs: 24px;
+  --size-control-sm: 28px;
+  --size-control: 32px;
+  --size-control-md: 36px;
+  --size-control-lg: 40px;
+  --size-tap: 44px; /* 指で触る下限 */
+  --size-tap-lg: 48px;
+
+  /* 図版・小さな面 */
+  --size-thumb: 74px; /* 小さな正方形の面（顔写真・サムネイル・ラベル欄） */
+  --size-block-min: 64px; /* 図版・目次の最小の高さ */
+  --size-pane-min: 90px;
+  --size-skeleton: 96px; /* 読み込み中の帯 */
+  --size-figure-min: 150px; /* 図・ソース欄の最小の高さ */
+  --size-embed: 170px;
+  --size-terminal: 280px;
+
+  /* 欄の幅 */
+  --size-field: 120px;
+  --size-field-lg: 140px;
+  --size-label-lg: 150px;
+  --size-toc: 196px;
+
+  /* ペインの既定幅（利用者が境目のつまみで動かした幅は PaneResizer / usePaneWidth が端末ごとに覚え、CSS 変数で上書きする） */
+  --size-pane-sidebar: 214px;
+  --size-pane-info: 236px;
+  --size-pane-notelist: 264px;
+  --size-pane-propose: 290px;
+
+  /* 列・ドロップダウンの最小幅 */
+  --size-col: 180px;
+  --size-col-lg: 220px;
+
+  /* ポップオーバー・メニュー */
+  --size-menu: 240px;
+  --size-menu-lg: 300px;
+  --size-menu-xl: 336px;
+  --size-picker: 404px;
+
+  /* ダイアログ（width: min(--size-dialog-*, 100%) の形で使います） */
+  --size-dialog-xs: 430px;
+  --size-dialog-sm: 470px;
+  --size-dialog: 500px;
+  --size-dialog-lg: 620px;
+
+  /* 頁の幅。頁の幅はひとつです（読み物も入口もアプリも同じ器に載せます） */
+  --size-page: 1080px;
+  --size-page-sm: 900px; /* メディアの拡大表示 */
+  --size-page-md: 960px; /* 狭めの紙面基準 */
+  --size-slide: 1600px; /* スライド表示（大画面で周囲の余白が過大にならないよう広く取る） */
+
+  /* 上限 */
+  --size-overflow: 450px; /* あふれる埋め込みの最大の高さ */
+  --size-overflow-lg: 500px;
+  --size-media: 480px;
+
+  /* ==========================================================================
+   * 影 — 紙の縁は「線」ではなく「陰」で示します。
+   * 線で囲うとカードになり、紙でなくなります。
+   * ======================================================================= */
+
+  --shadow-sheet: 0 1px 2px oklch(24% 0.012 60 / 6%), 0 8px 24px -14px oklch(24% 0.012 60 / 22%);
+  --shadow-sm: 0 1px 2px oklch(24% 0.012 60 / 10%);
+  --shadow-md: 0 4px 12px -2px oklch(24% 0.012 60 / 14%);
+  --shadow-lg: 0 16px 40px -12px oklch(24% 0.012 60 / 26%);
+
+  /* ==========================================================================
+   * 動き — 動かすのは transform と opacity だけ
+   * ======================================================================= */
+
+  --dur-1: 90ms; /* 色・不透明度 */
+  --dur-2: 160ms; /* ペイン・ポップオーバー */
+  --dur-3: 240ms; /* ドロワー */
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.55, 0, 1, 0.45);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
+  /* ==========================================================================
+   * 互換のための別名
+   * --------------------------------------------------------------------------
+   * 既存のコンポーネントが参照している旧トークンです。上の意味トークンを
+   * 指しているだけなので、**新しく書くコードでは使わないでください**。
+   * 見かけたら上の名前に置き換えてください。
+   * ======================================================================= */
+
+  --color-bg: var(--color-desk);
+  --color-surface: var(--color-desk-2);
+  --color-text: var(--color-ink);
+  --color-divider: var(--color-rule);
+  --color-accent-2: var(--color-accent);
+
+  --color-neutral-100: var(--color-paper-2);
+  --color-neutral-200: var(--color-desk-2);
+  --color-neutral-300: var(--color-desk-3);
+  --color-neutral-400: var(--color-rule-2);
+  --color-neutral-500: var(--color-control);
+  --color-neutral-600: var(--color-muted);
+  --color-neutral-700: var(--color-muted);
+  --color-neutral-800: var(--color-ink-2);
+  --color-neutral-900: var(--color-ink);
+
+  --color-accent-100: var(--color-accent-l);
+  --color-accent-200: oklch(91% 0.05 80);
+  --color-accent-300: oklch(84% 0.07 76);
+  --color-accent-400: oklch(75% 0.09 74);
+  --color-accent-500: var(--color-accent);
+  --color-accent-600: oklch(55% 0.1 70);
+  --color-accent-700: var(--color-accent-d);
+  --color-accent-800: oklch(38% 0.085 65);
+  --color-accent-900: oklch(30% 0.06 62);
+
+  --color-accent-2-100: var(--color-accent-l);
+  --color-accent-2-800: oklch(38% 0.085 65);
+
+  --font-heading: var(--font-display);
+  --font-heading-weight: var(--weight-display);
+}

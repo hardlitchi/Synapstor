@@ -1,0 +1,35 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["vite/client"],
+
+    /* Vue の SFC を型付きで扱うための設定 */
+    "jsx": "preserve",
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+
+    /* ビルドは Vite が行うため、vue-tsc は型チェックだけを担当する */
+    "noEmit": true,
+
+    "baseUrl": ".",
+    /* 他のパッケージは dist ではなく src を見る（vite.config.ts の alias と同じ）。
+       web の build と type-check の前にルートの tsc -b を要らなくするため */
+    "paths": {
+      "@/*": ["./src/*"],
+      "@synapstor/shared": ["../shared/src/index.ts"],
+      "@synapstor/markdown-core": ["../markdown-core/src/index.ts"]
+    }
+  },
+  "include": ["src/**/*.ts", "src/**/*.vue", "env.d.ts", "vite.config.ts"]
+}

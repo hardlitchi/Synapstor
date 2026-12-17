@@ -1,0 +1,13 @@
+{
+  // web は Vite + vue-tsc で別に検査するため、ここ（tsc -b）には含めない
+  "files": [],
+  "references": [
+    { "path": "packages/shared" },
+    { "path": "packages/markdown-core" },
+    { "path": "packages/core" },
+    { "path": "packages/mcp" },
+    { "path": "packages/server" },
+    { "path": "packages/cli" },
+    { "path": "plugins/plugin-example-runbook" }
+  ]
+}

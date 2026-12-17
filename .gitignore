@@ -1,0 +1,15 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.env
+.synapstor/
+/mirror/
+*.db
+*.db-wal
+*.db-shm
+.claude/worktrees/
+/e2e-screenshots/
+/data/
+/tls/
+/secrets/
+/packages/core/.test-bundle/
