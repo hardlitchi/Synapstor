@@ -24,6 +24,6 @@
     "@synapstor/core": "*",
     "@synapstor/mcp": "*",
     "@synapstor/shared": "*",
-    "hono": "^4.13.23"
+    "hono": "^4.13.26"
   }
 }
