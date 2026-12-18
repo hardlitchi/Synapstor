@@ -1,5 +1,5 @@
 import { isSynapstorError, parseActor, type SynapstorError } from '@synapstor/shared'
-import { createTwoFilesPatch } from 'diff'
+import { createTwoFilesPatch } from '@synapstor/markdown-core'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { z as z3 } from 'zod/v3'

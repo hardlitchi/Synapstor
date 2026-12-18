@@ -1,11 +1,12 @@
-import { browserSupportsWebAuthn, startAuthentication, startRegistration, WebAuthnError } from '@simplewebauthn/browser'
 import type { PasskeyRegisteredResponse } from '@synapstor/shared'
 import { ref } from 'vue'
 
 import { api, isApiError } from '@/api'
 
+import { browserSupportsWebAuthn, PasskeyAlreadyRegisteredError, startAuthentication, startRegistration } from './webauthn'
+
 /**
- * パスキーのログインと登録（@simplewebauthn/browser）。
+ * パスキーのログインと登録（ブラウザの呼び出しは ./webauthn）。
  *
  * チャレンジは押す前に取っておく（prefetch）。iOS の Safari は、ボタンを押してから通信を挟んで
  * navigator.credentials を呼ぶと「利用者の操作から呼ばれていない」として拒むことがあるため、
@@ -19,8 +20,8 @@ export const passkeySupported = (): boolean => typeof window !== 'undefined' && 
 
 /** 認証器・ブラウザ・serve のエラーを、画面に出す日本語にする。 */
 export function passkeyErrorMessage(error: unknown): string {
-  const name = error instanceof WebAuthnError ? (error.cause as Error | undefined)?.name ?? error.name : (error as Error | undefined)?.name
-  if (error instanceof WebAuthnError && error.code === 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED') {
+  const name = (error as Error | undefined)?.name
+  if (error instanceof PasskeyAlreadyRegisteredError) {
     return 'この認証器のパスキーは登録済みです。別の端末か、パスワードマネージャーで試してください。'
   }
   if (name === 'NotAllowedError' || name === 'AbortError') return 'パスキーの操作を取りやめました（または時間切れ）。もう一度押してください。'
@@ -68,7 +69,7 @@ export function usePasskeyLogin() {
     busy.value = true
     message.value = null
     try {
-      const response = await startAuthentication({ optionsJSON })
+      const response = await startAuthentication(optionsJSON)
       await api().passkeyLoginVerify(response)
       return true
     } catch (e) {
@@ -98,7 +99,7 @@ export function usePasskeyRegistration() {
     busy.value = true
     message.value = null
     try {
-      const response = await startRegistration({ optionsJSON })
+      const response = await startRegistration(optionsJSON)
       return await api().passkeyRegisterVerify(response, name?.trim() || undefined)
     } catch (e) {
       message.value = passkeyErrorMessage(e)

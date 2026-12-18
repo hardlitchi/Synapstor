@@ -5,8 +5,7 @@
  *   状態の引き当てと補助 / 内容の近さ / 見本の印・ログイン・ユーザー・接続 / ノード / 版・差分・提案 /
  *   状況・作業コピー / 添付ファイル / 変更の購読 / 衝突の画面を試すための裏口
  */
-import { createTwoFilesPatch } from 'diff'
-import { rewriteLinks } from '@synapstor/markdown-core'
+import { createTwoFilesPatch, rewriteLinks } from '@synapstor/markdown-core'
 import {
   expandTemplate,
   isTemplate,

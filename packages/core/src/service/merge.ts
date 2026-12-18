@@ -1,5 +1,5 @@
 import { RELATION_TYPES, type MergeConflictView, type Relations, type RevisionSnapshot } from '@synapstor/shared'
-import { diffArrays } from 'diff'
+import { diffArrays } from '@synapstor/markdown-core'
 
 /**
  * 承認時の自動マージ（2026-11-20 利用者の判断「重ならない時だけ自動マージ」）の本文の 3 方向マージ。

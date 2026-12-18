@@ -117,6 +117,9 @@ COPY --from=build /app/packages/server/assets packages/server/assets
 COPY --from=build /app/packages/cli/package.json packages/cli/
 COPY --from=build /app/packages/cli/dist packages/cli/dist
 COPY --from=build /app/packages/web/dist packages/web/dist
+# 取り込んだコードの許諾文（licenses/）は、配る物と一緒に置く決まり（BSD・MIT）なのでイメージにも入れる
+COPY LICENSE NOTICE ./
+COPY licenses ./licenses
 COPY docker/entrypoint.sh /usr/local/bin/synapstor-entrypoint
 COPY docker/healthcheck.mjs /app/docker/healthcheck.mjs
 # `docker compose exec synapstor synapstor ...` で CLI を使えるように PATH に置く

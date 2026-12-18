@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { parsePatch } from 'diff'
+import { parsePatch } from '@synapstor/markdown-core'
 import { computed, ref, watch } from 'vue'
 
 import { useMediaQuery } from '@/composables/useMediaQuery'
@@ -8,7 +8,7 @@ import { useMediaQuery } from '@/composables/useMediaQuery'
  * unified diff の文字列を、1 列（unified）か左右（split）で見せる。
  *
  * サーバーは差分を unified diff の文字列で返す（DiffResponse.diff、衝突時の diff_base_to_head）。
- * 画面で行の対応を計算し直さず、その文字列を `diff` パッケージの parsePatch で読むだけにしている。
+ * 画面で行の対応を計算し直さず、その文字列を markdown-core の parsePatch で読むだけにしている。
  * サーバーとエージェントが見ている差分と、人が見ている差分を同じものにするため。
  *
  * 狭い画面では左右に並べると 1 列が 10 字ほどになって読めないので、既定を 1 列にする。

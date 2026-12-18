@@ -1,6 +1,5 @@
 import { fileLabel, fileUrl, type FileRecord, type MutationOp, type ValidationIssue } from '@synapstor/shared'
-import { removeFileReferences, replaceFileReferences } from '@synapstor/markdown-core'
-import { applyPatch, createTwoFilesPatch, diffLines, parsePatch } from 'diff'
+import { applyPatch, createTwoFilesPatch, diffLines, parsePatch, removeFileReferences, replaceFileReferences } from '@synapstor/markdown-core'
 import type { MarkdownAnalyzer } from '../markdown/analyzer.js'
 import { truncateWithMarker } from '../util/text.js'
 
@@ -135,14 +134,14 @@ const PATCH_NO_HUNKS =
 
 function safeApplyPatch(body: string, diff: string): PatchResult {
   try {
-    // diff@9 は行番号の無い `@@` を hunk と読まず、hunk 0 件のまま元の本文を返す（diff@8 は false を返していた）。
+    // parsePatch は行番号の無い `@@` を hunk と読まず、applyPatch は hunk 0 件のまま元の本文を返す。
     // そのまま成功扱いにすると、ほかの op と一緒に送られた patch だけが黙って落ちる。hunk が無い diff は先に断る
     const hunks = parsePatch(diff).reduce((sum, file) => sum + file.hunks.length, 0)
     if (hunks === 0) return { ok: false, message: PATCH_NO_HUNKS }
     const patched = applyPatch(body, diff)
     return patched === false ? { ok: false, message: PATCH_NOT_APPLIED } : { ok: true, body: patched }
   } catch {
-    // 壊れた diff（行数の食い違い・複数ファイル）は diff パッケージが投げる。失敗として扱う
+    // 壊れた diff（行数の食い違い・複数ファイル）は parsePatch が投げる。失敗として扱う
     return { ok: false, message: PATCH_NOT_APPLIED }
   }
 }
