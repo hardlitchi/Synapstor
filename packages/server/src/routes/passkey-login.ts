@@ -1,6 +1,5 @@
 // パスキーでのログイン（未ログインで呼ぶ）とログアウト。チャレンジの発行・検証は PasskeyService、ここは Cookie と記録だけ。
 // /api の認証より前に載せる（外に閉じていても、exposure.ts の isAlwaysExposed で外から届く）。
-import type { AuthenticationResponseJSON } from '@simplewebauthn/server'
 import { SynapstorError } from '@synapstor/shared'
 import type { Hono } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
@@ -9,6 +8,7 @@ import { endWebSession, isSuspended, randomSecret, sha256 } from '../auth.js'
 import type { AppContext, AppEnv } from '../context.js'
 import { PasskeyError } from '../passkey.js'
 import { readJson } from './common.js'
+import type { AuthenticationResponseJSON } from '../webauthn.js'
 
 export function mountPasskeyLogin(app: Hono<AppEnv>, ctx: AppContext): void {
   const { core, passkeys, preauthCookie, secureCookies, sessionCookie, recordAudit, startSession, passkeyRateLimit } = ctx

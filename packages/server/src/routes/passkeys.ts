@@ -1,6 +1,5 @@
 // パスキーの登録・一覧・名前・取り消し、ほかの端末のログインを終える、別の端末でログインする URL（/api/auth/tickets）。
 // /api の認証の後に載せる。tickets 以外は人の Web（Cookie）だけ。
-import type { RegistrationResponseJSON } from '@simplewebauthn/server'
 import {
   ACTOR_PATTERN,
   IssueTicketRequest,
@@ -18,6 +17,7 @@ import type { AppContext, AppEnv } from '../context.js'
 import { invalidRequest, issuesOf } from '../errors.js'
 import { defaultPasskeyName, normalizePasskeyName, PasskeyError, summaryOf } from '../passkey.js'
 import { isObject, readJson, requireHuman, requireHumanCookie, requireUlid } from './common.js'
+import type { RegistrationResponseJSON } from '../webauthn.js'
 
 const HANDOFF_REFUSED_MESSAGE =
   'パスキーがすでに登録されているため、この画面からはスマホ用の URL を出せません。' +
