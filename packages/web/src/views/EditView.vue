@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { createTwoFilesPatch } from '@synapstor/markdown-core'
 import { extractFileIds, type MutateNodeRequest, type NodeMeta, type RevisionConflictDetails } from '@synapstor/shared'
-import { createTwoFilesPatch } from 'diff'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 

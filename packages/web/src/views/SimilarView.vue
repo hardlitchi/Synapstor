@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { createTwoFilesPatch } from '@synapstor/markdown-core'
 import type { GetNodeResponse, SimilarPairsResponse } from '@synapstor/shared'
-import { createTwoFilesPatch } from 'diff'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 

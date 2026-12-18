@@ -110,6 +110,8 @@ export {
   CHART_HINT,
 } from './chart.js'
 export type { ChartType, ChartSpec, ChartSource, ChartIssue, CsvTable, ChartSeries, ChartModel } from './chart.js'
+export { applyPatch, createTwoFilesPatch, diffArrays, diffLines, parsePatch } from './text-diff.js'
+export type { Change, Hunk, ParsedPatch } from './text-diff.js'
 export { relativePath, resolvePath, resolveWikiPath, escapeHtml, internalLinkTarget } from './path.js'
 export type { WikiResolution, InternalLinkTarget } from './path.js'
 export * as syntax from './spec/index.js'
