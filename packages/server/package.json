@@ -18,7 +18,7 @@
     "type-check": "tsc -b"
   },
   "dependencies": {
-    "@hono/node-server": "^2.1.11",
+    "@hono/node-server": "^2.1.12",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@simplewebauthn/server": "14.2.0",
     "@synapstor/core": "*",
