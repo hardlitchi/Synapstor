@@ -86,12 +86,8 @@ import type {
   TreeStatus,
   UploadFileResponse,
 } from '@synapstor/shared'
-import type {
-  AuthenticationResponseJSON,
-  PublicKeyCredentialCreationOptionsJSON,
-  PublicKeyCredentialRequestOptionsJSON,
-  RegistrationResponseJSON,
-} from '@simplewebauthn/browser'
+
+import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@/composables/webauthn'
 
 /**
  * 画面から見た API。実装は 2 つ（http.ts = 本物の /api、mock/ = 手もとの見本）。

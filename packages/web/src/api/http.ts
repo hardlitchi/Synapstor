@@ -59,7 +59,6 @@ import type {
   UserRecord,
 } from '@synapstor/shared'
 import { fileUrl } from '@synapstor/shared'
-import type { PublicKeyCredentialCreationOptionsJSON, PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/browser'
 
 import { apiUrl, downloadPost, postForm, request, toQuery, upload } from './client'
 import type { SynapstorApi } from './types'
