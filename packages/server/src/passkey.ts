@@ -2,16 +2,15 @@ import { randomBytes } from 'node:crypto'
 import { createUlidGenerator, type SynapstorCore, type WebAuthnCredentialRecord } from '@synapstor/core'
 import type { Actor, PasskeySummary } from '@synapstor/shared'
 import {
-  generateAuthenticationOptions,
-  generateRegistrationOptions,
-  verifyAuthenticationResponse,
-  verifyRegistrationResponse,
+  authenticationOptions,
+  registrationOptions,
+  verifyAuthentication,
+  verifyRegistration,
   type AuthenticationResponseJSON,
-  type AuthenticatorTransport,
   type PublicKeyCredentialCreationOptionsJSON,
   type PublicKeyCredentialRequestOptionsJSON,
   type RegistrationResponseJSON,
-} from '@simplewebauthn/server'
+} from './webauthn.js'
 
 /**
  * =============================================================================
@@ -147,18 +146,13 @@ export class PasskeyService {
     // 同じ人の 2 本目以降も user.id を揃える。認証器の中で別のアカウントとして並ばないように
     const userHandle = existing[0]?.user_handle ?? randomBytes(32).toString('base64url')
     const name = actor.slice(actor.indexOf(':') + 1)
-    const options = await generateRegistrationOptions({
+    const options = registrationOptions({
       rpName: RP_NAME,
-      rpID: this.rp.id,
+      rpId: this.rp.id,
       userName: name,
-      userDisplayName: name,
-      userID: Buffer.from(userHandle, 'base64url'),
-      attestationType: 'none',
+      userHandle,
       // 登録済みの認証器で同じものを 2 回登録させない
-      excludeCredentials: existing.map((c) => ({ id: c.credential_id, transports: c.transports as AuthenticatorTransport[] })),
-      authenticatorSelection: { residentKey: 'required', requireResidentKey: true, userVerification: 'required' },
-      // ES256 と RS256（Windows Hello）。EdDSA は対応する認証器が少なく、検証の経路を増やすだけなので外す
-      supportedAlgorithmIDs: [-7, -257],
+      exclude: existing.map((c) => ({ id: c.credential_id, transports: c.transports })),
       timeout: CHALLENGE_TTL_MS,
     })
     this.challenges.put('register', binding, { challenge: options.challenge, userHandle, actor })
@@ -175,35 +169,26 @@ export class PasskeyService {
     const entry = this.challenges.take('register', binding)
     if (!entry || !entry.userHandle) throw new PasskeyError('no_challenge', 'challenge is missing, used or expired')
     if (entry.actor !== actor) throw new PasskeyError('actor_mismatch', 'challenge was issued to another actor')
-    let result: Awaited<ReturnType<typeof verifyRegistrationResponse>>
+    let info: ReturnType<typeof verifyRegistration>
     try {
-      result = await verifyRegistrationResponse({
-        response,
-        expectedChallenge: entry.challenge,
-        expectedOrigin: this.rp.origins(requestOrigin),
-        expectedRPID: this.rp.id,
-        requireUserVerification: true,
-        supportedAlgorithmIDs: [-7, -257],
-      })
+      info = verifyRegistration(response, { challenge: entry.challenge, origins: this.rp.origins(requestOrigin), rpId: this.rp.id })
     } catch (error) {
       throw new PasskeyError('invalid', (error as Error).message)
     }
-    if (!result.verified) throw new PasskeyError('invalid', 'registration response was not verified')
-    const info = result.registrationInfo
-    if (this.core.repos.webauthn.findByCredentialId(info.credential.id)) {
+    if (this.core.repos.webauthn.findByCredentialId(info.credentialId)) {
       throw new PasskeyError('invalid', 'this credential is already registered')
     }
     const now = this.core.clock.now().toISOString()
     const record: WebAuthnCredentialRecord = {
       id: this.ulid(),
       actor,
-      credential_id: info.credential.id,
-      public_key: Buffer.from(info.credential.publicKey).toString('base64url'),
-      counter: info.credential.counter,
+      credential_id: info.credentialId,
+      public_key: Buffer.from(info.publicKey).toString('base64url'),
+      counter: info.counter,
       transports: (response.response.transports ?? []).filter((t) => typeof t === 'string').slice(0, 8),
       user_handle: entry.userHandle,
       name,
-      backed_up: info.credentialBackedUp,
+      backed_up: info.backedUp,
       status: 'active',
       created_at: now,
       last_used_at: null,
@@ -214,12 +199,7 @@ export class PasskeyService {
   }
 
   async authenticationOptions(binding: string): Promise<PublicKeyCredentialRequestOptionsJSON> {
-    const options = await generateAuthenticationOptions({
-      rpID: this.rp.id,
-      allowCredentials: [],
-      userVerification: 'required',
-      timeout: CHALLENGE_TTL_MS,
-    })
+    const options = authenticationOptions({ rpId: this.rp.id, timeout: CHALLENGE_TTL_MS })
     this.challenges.put('login', binding, { challenge: options.challenge })
     return options
   }
@@ -231,32 +211,23 @@ export class PasskeyService {
     const credential = typeof response?.id === 'string' ? this.core.repos.webauthn.findByCredentialId(response.id) : null
     if (!credential) throw new PasskeyError('unknown_credential', 'unknown credential')
     if (credential.status !== 'active') throw new PasskeyError('revoked', `credential ${credential.id} is revoked`)
-    let result: Awaited<ReturnType<typeof verifyAuthenticationResponse>>
+    let counter: number
     try {
-      result = await verifyAuthenticationResponse({
+      // カウンタの判定はここではせず、署名を確かめた後で core の recordUse が比べて書く。
+      // 比べてから書くまでの間に同じ応答をもう 1 つ通さないため（判定と更新を 1 文にする）
+      counter = verifyAuthentication(
         response,
-        expectedChallenge: entry.challenge,
-        expectedOrigin: this.rp.origins(requestOrigin),
-        expectedRPID: this.rp.id,
-        requireUserVerification: true,
-        credential: {
-          id: credential.credential_id,
-          publicKey: Buffer.from(credential.public_key, 'base64url'),
-          // ライブラリのカウンタ判定は使わず、署名を確かめた後で core の recordUse が比べて書く。
-          // 比べてから書くまでの間に同じ応答をもう 1 つ通さないため（判定と更新を 1 文にする）
-          counter: 0,
-          transports: credential.transports as AuthenticatorTransport[],
-        },
-      })
+        { challenge: entry.challenge, origins: this.rp.origins(requestOrigin), rpId: this.rp.id },
+        Buffer.from(credential.public_key, 'base64url'),
+      ).counter
     } catch (error) {
       throw new PasskeyError('invalid', (error as Error).message)
     }
-    if (!result.verified) throw new PasskeyError('invalid', 'authentication response was not verified')
     const now = this.core.clock.now().toISOString()
-    if (!this.core.repos.webauthn.recordUse(credential.id, result.authenticationInfo.newCounter, now)) {
-      throw new PasskeyError('counter', `counter ${result.authenticationInfo.newCounter} did not increase (stored ${credential.counter}); the authenticator may be cloned`)
+    if (!this.core.repos.webauthn.recordUse(credential.id, counter, now)) {
+      throw new PasskeyError('counter', `counter ${counter} did not increase (stored ${credential.counter}); the authenticator may be cloned`)
     }
-    return { ...credential, counter: result.authenticationInfo.newCounter, last_used_at: now }
+    return { ...credential, counter, last_used_at: now }
   }
 }
 

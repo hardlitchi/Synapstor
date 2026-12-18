@@ -9,6 +9,6 @@ packages/markdown-core/src/text-diff.ts is adapted from jsdiff
 (https://github.com/kpdecker/jsdiff), Copyright (c) 2009-2015 Kevin Decker,
 under the BSD 3-Clause License. See licenses/jsdiff.txt.
 
-packages/web/src/composables/webauthn.ts is adapted from SimpleWebAuthn
+packages/web/src/composables/webauthn.ts and packages/server/src/webauthn.ts are adapted from SimpleWebAuthn
 (https://github.com/MasterKale/SimpleWebAuthn), Copyright (c) 2020 Matthew Miller,
 under the MIT License. See licenses/simplewebauthn.txt.
