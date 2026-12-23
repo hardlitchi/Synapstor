@@ -4,9 +4,11 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { api } from '@/api'
+import MemberFilter from '@/components/common/MemberFilter.vue'
 import GraphCanvas from '@/components/graph/GraphCanvas.vue'
 import PaneResizer from '@/components/layout/PaneResizer.vue'
 import { EDGE_DIRECTION_LABELS, EDGE_LABELS, kindLabel, KIND_LABELS, STATUS_LABELS } from '@/composables/useFormat'
+import { memberFromQuery } from '@/composables/useMemberQuery'
 import { useMediaQuery } from '@/composables/useMediaQuery'
 import { usePaneWidth, widthVar } from '@/composables/usePaneWidth'
 import { LEVEL_LABELS, measureNote, nameOfSimilar, useNearMap } from '@/composables/useSimilarity'
@@ -46,6 +48,8 @@ const types = computed<EdgeType[]>(() => {
   return picked.length > 0 ? picked : [...EDGE_TYPES]
 })
 const kind = computed(() => (typeof route.query.kind === 'string' && route.query.kind !== '' ? route.query.kind : null))
+/** その人か、その人のエージェントが作ったものだけ（decisions §61）。 */
+const member = computed(() => memberFromQuery(route.query.member))
 const view = computed<'2d' | '3d'>(() => (route.query.view === '3d' ? '3d' : '2d'))
 const layout = computed<'links' | 'near'>(() => (route.query.layout === 'near' ? 'near' : 'links'))
 const measure = computed<SimilarityMeasure | null>(() => (route.query.measure === 'semantic' || route.query.measure === 'lexical' ? route.query.measure : null))
@@ -53,6 +57,7 @@ const measure = computed<SimilarityMeasure | null>(() => (route.query.measure ==
 const near = useNearMap({
   dims: computed(() => (view.value === '3d' ? 3 : 2)),
   kind,
+  member,
   measure,
   active: computed(() => layout.value === 'near'),
 })
@@ -77,27 +82,33 @@ const loading = ref(false)
 const selectedId = ref<string | null>(null)
 const canvas = ref<InstanceType<typeof GraphCanvas> | null>(null)
 
+let loadSeq = 0
 async function load(): Promise<void> {
   if (layout.value === 'near') return void near.load()
+  const seq = ++loadSeq
   loading.value = true
   try {
-    graph.value = await api().graph({
+    const next = await api().graph({
       ref: rootId.value ?? undefined,
       depth: rootId.value ? depth.value : undefined,
       types: types.value.length === EDGE_TYPES.length ? undefined : types.value,
       kind: kind.value ?? undefined,
+      member: member.value ?? undefined,
       limit: narrow.value && !rootId.value ? 80 : LIMITS.graphNodesWebDefault,
     })
+    // 絞り込みを続けて変えたとき、遅れて届いた前の条件の返事で上書きしない
+    if (seq !== loadSeq) return
+    graph.value = next
     error.value = null
     if (selectedId.value && !graph.value.nodes.some((node) => node.id === selectedId.value)) selectedId.value = null
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e)
+    if (seq === loadSeq) error.value = e instanceof Error ? e.message : String(e)
   } finally {
-    loading.value = false
+    if (seq === loadSeq) loading.value = false
   }
 }
 
-watch([rootId, depth, types, kind], () => {
+watch([rootId, depth, types, kind, member], () => {
   selectedId.value = rootId.value
   if (layout.value === 'links') void load()
 })
@@ -216,6 +227,7 @@ const nearDuplicates = computed(() => (near.similar.value?.items ?? []).filter((
             {{ n }} 段
           </button>
         </div>
+        <MemberFilter :model-value="member" label="作った人で絞る" @update:model-value="setQuery({ member: $event ?? undefined })" />
         <label class="kind">
           <span class="sr-only">種類で絞る</span>
           <select class="input" :value="kind ?? ''" @change="setQuery({ kind: ($event.target as HTMLSelectElement).value || undefined })">
@@ -271,7 +283,7 @@ const nearDuplicates = computed(() => (near.similar.value?.items ?? []).filter((
             @select="nearSelectedId = $event"
             @center="centerFromNear"
           />
-          <p v-else-if="near.map.value" class="empty">地図に置けるナレッジがありません。種類の絞り込みを外してみてください。</p>
+          <p v-else-if="near.map.value" class="empty">地図に置けるナレッジがありません。人や種類の絞り込みを外してみてください。</p>
         </template>
         <GraphCanvas
           v-else-if="graph && graph.nodes.length > 0"
@@ -284,7 +296,7 @@ const nearDuplicates = computed(() => (near.similar.value?.items ?? []).filter((
           @select="selectedId = $event"
           @center="center"
         />
-        <p v-else-if="graph" class="empty">条件に合うノードがありません。種類の絞り込みを外してみてください。</p>
+        <p v-else-if="graph" class="empty">条件に合うノードがありません。人や種類の絞り込みを外してみてください。</p>
         <div v-if="layout === 'near' ? near.nodes.value.length > 0 : graph && graph.nodes.length > 0" class="zoom">
           <button
             v-if="view === '3d'"

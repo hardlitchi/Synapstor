@@ -119,6 +119,7 @@ export interface GraphParams {
   kind?: string
   tags?: string[]
   path_prefix?: string
+  member?: string
   limit?: number
 }
 
@@ -224,7 +225,7 @@ export interface SynapstorApi {
   purgeNode(id: string, body: PurgeNodeRequest): Promise<PurgeNodeResponse>
   listPurgeLog(params?: { limit?: number; before?: number }): Promise<ListPurgeLogResponse>
   /** 最近の更新。view=node はノードごとに最新の 1 件、all は操作を 1 件ずつ（decisions §34）。 */
-  listActivity(params?: { view?: 'node' | 'all'; limit?: number; cursor?: string; groups?: ActivityGroup[] }): Promise<ListActivityResponse>
+  listActivity(params?: { view?: 'node' | 'all'; limit?: number; cursor?: string; groups?: ActivityGroup[]; member?: string }): Promise<ListActivityResponse>
   /** タスクの担当を外す（人は誰の担当でも外せる）。 */
   releaseTask(id: string, reason?: string): Promise<ReleaseTaskResult>
   /** つながり（起点の周辺、または全体の概観）。 */
@@ -244,7 +245,7 @@ export interface SynapstorApi {
   /** 重複の候補の組。 */
   similarPairs(params?: { measure?: SimilarityMeasure; include_dismissed?: boolean; limit?: number }): Promise<SimilarPairsResponse>
   /** 内容の近さの地図（座標は目安）。 */
-  similarMap(params?: { measure?: SimilarityMeasure; dims?: 2 | 3; kind?: string }): Promise<SimilarMapResponse>
+  similarMap(params?: { measure?: SimilarityMeasure; dims?: 2 | 3; kind?: string; member?: string }): Promise<SimilarMapResponse>
   /** 「別物として扱う」（undo で取り消し）。人の Cookie だけ。 */
   dismissSimilar(body: DismissPairRequest): Promise<void>
   /** 2 つを 1 つにまとめる（残す側に追記して supersedes、相手を保管）。人の Cookie だけ。 */

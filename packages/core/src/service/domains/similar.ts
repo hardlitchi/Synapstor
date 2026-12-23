@@ -25,6 +25,7 @@ import { resolveNode } from '../resolve.js'
 import { assertPrincipal } from '../helpers.js'
 import { normalizeSince, runSearch } from './read.js'
 import { proposeMutation, archiveNode } from './write.js'
+import { ownedNodeIds } from './status.js'
 
 export function similarityStatus(k: CoreKernel, principal: Principal): SimilarityStatus {
   assertPrincipal(principal)
@@ -60,6 +61,7 @@ export function similarMap(k: CoreKernel, principal: Principal, query: z.input<t
     ...(parsed.kind ? { kind: parsed.kind } : {}),
     ...(parsed.tags ? { tags: parsed.tags } : {}),
     ...(parsed.path_prefix ? { pathPrefix: parsed.path_prefix } : {}),
+    ...(parsed.member ? { only: ownedNodeIds(k, parsed.member as Actor) } : {}),
   })
 }
 

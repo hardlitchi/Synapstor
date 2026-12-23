@@ -270,7 +270,7 @@ const NODES: NodeDef[] = [
     title: 'gemini-cli のビルドメモ',
     tldr: 'Gemini CLI は anyOf / $ref のあるスキーマを読めない。httpUrl と Bearer の設定例。',
     tags: ['agent:gemini-cli', 'mcp'],
-    versions: [{ author: 'agent:gemini-cli', body: b.memoryGeminiV1, minutesAgo: 60 * 3, message: '接続の注意をメモ' }],
+    versions: [{ author: 'agent:gemini-cli', sponsor: 'human:bob', body: b.memoryGeminiV1, minutesAgo: 60 * 3, message: '接続の注意をメモ' }],
   },
   {
     path: '/tasks/m1-web-foundation',
@@ -363,7 +363,7 @@ const NODES: NodeDef[] = [
     tldr: 'コア 8 ツールの MCP サーバー。transport 非依存の定義。',
     tags: ['app', 'project:synapstor'],
     status: 'draft',
-    versions: [{ author: 'agent:gemini-cli', body: b.appMcpV1, minutesAgo: 60 * 4, status: 'draft' }],
+    versions: [{ author: 'agent:gemini-cli', sponsor: 'human:bob', body: b.appMcpV1, minutesAgo: 60 * 4, status: 'draft' }],
   },
   {
     path: '/notes/sanitize-sample',

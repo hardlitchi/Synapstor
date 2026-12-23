@@ -124,6 +124,11 @@ export interface NodeRepository {
   /** 被リンク（このノードを指している側）。 */
   listBacklinks(nodeId: string): Array<{ node_id: string; path: string; type: EdgeType }>
   /**
+   * その人のノード（保管済みを除く）の id。持ち主は sponsor 列を正とし、記録の無い古いノードだけ
+   * created_by が creators（本人とその人のエージェント）に入るかで見る。
+   */
+  listOwnedIds(member: Actor, creators: readonly Actor[]): string[]
+  /**
    * つながりの全体（get_graph 用）。archived でないノード（本文なし）と、両端が archived でない辺。
    * 切り出しは shared の selectGraph が行う。
    */
@@ -673,6 +678,8 @@ export interface ActivityListOptions {
   view: 'node' | 'all'
   actions: readonly ActivityAction[]
   limit: number
+  /** その人の操作だけ。agents は、版に持ち主の記録が無い古い行を拾うための、その人のエージェント。 */
+  member?: { actor: Actor; agents: readonly Actor[] }
   /** view=all の続き。この seq より前を読む。 */
   beforeSeq?: number
 }

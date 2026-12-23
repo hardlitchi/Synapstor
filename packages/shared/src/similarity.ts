@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { HumanActorSchema } from './actor.js'
 import { LIMITS } from './limits.js'
 import type { NodeMeta } from './node.js'
 
@@ -119,6 +120,8 @@ export const SimilarMapQuery = z.object({
   kind: z.string().max(32).optional(),
   tags: csv(z.string().max(LIMITS.tagMaxChars)).optional(),
   path_prefix: z.string().max(LIMITS.pathMaxChars).optional(),
+  /** その人（human:<name>）か、その人のエージェントが作ったノードだけ（decisions §61）。 */
+  member: HumanActorSchema.optional(),
 })
 export type SimilarMapQuery = z.infer<typeof SimilarMapQuery>
 
