@@ -16,6 +16,7 @@ import {
   selectGraph,
   SynapstorError,
   validateNodePath,
+  type Actor,
   type GetNodeResponse,
   type GraphResponse,
   type GraphSelection,
@@ -37,6 +38,7 @@ import type { DescribeSchemaResult, FetchNodeResult, SearchIndexResult } from '.
 import type { CoreKernel } from '../kernel.js'
 import { loadResolvedHealthSettings } from './health.js'
 import { agreementNotice } from './agreements.js'
+import { ownedNodeIds } from './status.js'
 import { recordRead } from './usage.js'
 import { leaseOf, resolveNode, archiveRecord, retireRecord, revNotFound, provenanceNotice } from '../resolve.js'
 import { assertPrincipal, toMeta, toSummary, safeJsonSchema } from '../helpers.js'
@@ -317,7 +319,7 @@ export function getGraph(k: CoreKernel, principal: Principal, input: z.input<typ
 export function graphForWeb(k: CoreKernel, principal: Principal, query: z.input<typeof GraphQuery>): GraphResponse {
   assertPrincipal(principal)
   const parsed = parseInput(GraphQuery, query, 'graph')
-  return runGraph(k, parsed.ref, { ...parsed, pathPrefix: parsed.path_prefix, limit: parsed.limit ?? LIMITS.graphNodesWebDefault })
+  return runGraph(k, parsed.ref, { ...parsed, pathPrefix: parsed.path_prefix, ...(parsed.member ? { only: ownedNodeIds(k, parsed.member as Actor) } : {}), limit: parsed.limit ?? LIMITS.graphNodesWebDefault })
 }
 
 export function runGraph(k: CoreKernel, ref: string | undefined, selection: Omit<GraphSelection, 'root'>): GraphResponse {

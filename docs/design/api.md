@@ -50,7 +50,7 @@ M0 で固定し、以降は決定（decisions.md）ごとに追記した入出�
 | `GET /api/archive-log` | `ListArchiveLogQuery`: `limit?(≤100、既定 50) cursor?` | `ListArchiveLogResponse { items: ArchiveLogEntry[], next_cursor }`。`ArchiveLogEntry { action: archived\|restored, revision, node }` を新しい順。`revision.author` が誰、`created_at` がいつ、`message` が理由 |
 | `POST /api/nodes/:id/purge` | `PurgeNodeRequest`: `base_rev` `confirm_path?` `reason?` `dry_run?` | `PurgeNodeResponse { dry_run, plan: PurgePlan, record? }`。人の Cookie とオーナーだけ（decisions §35）。引退・保管済みだけ。`plan.blockers`（生きたノードからの関係・リンク、セッション、状態）があれば消さない。本番は `confirm_path` = パスと `reason` が要る |
 | `GET /api/purge-log` | `ListPurgeLogQuery`: `limit?(≤100) before?` | `ListPurgeLogResponse { items: PurgeRecord[], next_before }`。完全に消した墓標を新しい順 |
-| `GET /api/activity` | `ListActivityQuery`: `view?(node\|all、既定 node) groups?(edit,review,retire,lease のカンマ区切り、既定は lease 以外) limit?(≤100、既定 50) cursor?(view=all のみ)` | `ListActivityResponse { items: ActivityItem[], next_cursor }`。`ActivityItem { seq, at, action, actor, sponsor, proposer?, path, from_path?, revision, node }` を新しい順。action は change_log の kind を版の status で引退・元に戻した・担当に分けたもの（decisions §34）。view=node はノードごとに最新の 1 件で続きなし |
+| `GET /api/activity` | `ListActivityQuery`: `view?(node\|all、既定 node) groups?(edit,review,retire,lease のカンマ区切り、既定は lease 以外) limit?(≤100、既定 50) cursor?(view=all のみ) member?(human:<name>。その人とそのエージェントの操作だけ、§61)` | `ListActivityResponse { items: ActivityItem[], next_cursor }`。`ActivityItem { seq, at, action, actor, sponsor, proposer?, path, from_path?, revision, node }` を新しい順。action は change_log の kind を版の status で引退・元に戻した・担当に分けたもの（decisions §34）。view=node はノードごとに最新の 1 件で続きなし |
 | `POST /api/nodes/:id/release` | `{ reason? }`（本文は省略可） | `ReleaseTaskResult { outcome: released\|already_free, node, lease, forced, revision_rev }`。人の Cookie なら誰の担当でも外す |
 
 project / app の `node.repos` は正規化したリポジトリのキー（空なら省略）。`POST /api/nodes` と `mutations` の `repos` には URL のどんな書きかたでも渡せる（サーバーが正規化する）。
@@ -61,7 +61,7 @@ project / app の `node.repos` は正規化したリポジトリのキー（空�
 
 | メソッド・パス | リクエスト | レスポンス |
 | --- | --- | --- |
-| `GET /api/graph` | `GraphQuery`: `ref?`（id かパス。省くと全体の概観） `depth?(1〜3、既定 1)` `direction?(out\|in\|both)` `types?(depends_on,supersedes,refs,link)` `kind?` `tags?(a,b)` `path_prefix?` `limit?(≤500、既定 200)` | `GraphResponse { root, nodes: GraphNode[], edges: GraphEdge[], total_nodes, truncated }` |
+| `GET /api/graph` | `GraphQuery`: `ref?`（id かパス。省くと全体の概観） `depth?(1〜3、既定 1)` `direction?(out\|in\|both)` `types?(depends_on,supersedes,refs,link)` `kind?` `tags?(a,b)` `path_prefix?` `member?`（human:<name>。その人とそのエージェントが作ったノードだけ、§61） `limit?(≤500、既定 200)` | `GraphResponse { root, nodes: GraphNode[], edges: GraphEdge[], total_nodes, truncated }` |
 
 MCP の `get_graph` と同じ切り出し（`selectGraph`）。辺は両端が `nodes` に含まれるものだけ、保管済みのノードは起点以外に出さない。
 起点からの段数は `GraphNode.depth`（起点は 0、全体の概観では付かない）。
@@ -275,7 +275,7 @@ Bearer（人のトークンでも）は 403。OAuth のアクセストークン�
 | `GET /api/similar/status` | `SimilarityStatus`: `default_measure` と測りかたごとの `{ measure, ready, model, total, covered, host?, local?, error? }` |
 | `GET /api/similar?node=<id\|path>&measure=&limit=` | 近いナレッジ（既定 8、最大 25）。`SimilarResponse`: `items[]` に `node`・`score`（コサイン）・`level`（`very_close` \| `close` \| `related` \| null）・`linked`・`duplicate`（とても近く、互いに上位 3 位以内）。無いノード・保管済みは 404 `NOT_FOUND`、意味の索引が無い（未設定・計算中・送らないノード）のに `measure=semantic` は 400 `VALIDATION_FAILED`（hint に lexical で再試行） |
 | `GET /api/similar/pairs?measure=&include_dismissed=true&include_retired=true&limit=` | 重複の候補（近い以上で互いに上位 3 位以内、最大 200）。引退したノードを含む組は `include_retired` が無ければ外す。`SimilarPairsResponse`: `items[]`（`a`・`b`・`score`・`level`・`linked`・`dismissed`）と `dismissed`（別物とした組の数）、`retired`（引退のため外した組の数） |
-| `GET /api/similar/map?measure=&dims=2\|3&kind=&tags=&path_prefix=` | 地図。`SimilarMapResponse`: `points[]`（`node`・`x y z`（-1〜1）・`cluster`）、`clusters[]`（`id`・`label`・`size`）、`links[]`（近傍の組 `a b score linked`）。種で固定し、同じ入力なら同じ図 |
+| `GET /api/similar/map?measure=&dims=2\|3&kind=&tags=&path_prefix=&member=` | 地図。`SimilarMapResponse`: `points[]`（`node`・`x y z`（-1〜1）・`cluster`）、`clusters[]`（`id`・`label`・`size`）、`links[]`（近傍の組 `a b score linked`）。種で固定し、同じ入力なら同じ図 |
 | `POST /api/similar/dismiss` | `{ a, b, undo? }`。別物として扱う（`undo: true` で戻す）。→ `{ ok: true }`。同じノードどうしは 400 |
 | `POST /api/similar/merge` | `{ keep, keep_base_rev, drop, drop_base_rev, body?, tldr?, reason? }`。1 トランザクションで keep に追記（body を省けば「## <表題> からまとめた内容」の節）+ supersedes、drop を保管。rev がずれていれば 409 `REVISION_CONFLICT` で何も書かない。→ `{ keep: MutationResult, drop: MutationResult }` |
 

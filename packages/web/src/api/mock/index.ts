@@ -335,7 +335,7 @@ export function createMockApi(): SynapstorApi {
       return delay({ measure: 'lexical' as const, model: 'ngram-hash-v1 (mock)', ...similarity.pairs(dismissedPairs, params.include_dismissed === true) })
     },
     async similarMap(params = {}) {
-      return delay(similarity.map(params.dims === 3 ? 3 : 2, params.kind))
+      return delay(similarity.map(params.dims === 3 ? 3 : 2, params.kind, params.member))
     },
     async dismissSimilar(body) {
       const key = body.a < body.b ? `${body.a}|${body.b}` : `${body.b}|${body.a}`
@@ -629,6 +629,7 @@ export function createMockApi(): SynapstorApi {
             kind: params.kind,
             tags: params.tags,
             pathPrefix: params.path_prefix,
+            ...(params.member ? { only: new Set(live.filter(({ meta }) => (meta.sponsor ?? meta.created_by) === params.member).map(({ meta }) => meta.id)) } : {}),
             limit: Math.min(params.limit ?? LIMITS.graphNodesWebDefault, LIMITS.graphNodesWebMax),
           },
         ),
@@ -963,6 +964,8 @@ export function createMockApi(): SynapstorApi {
         if (change.kind === 'updated' && revision && parent?.status === 'archived' && revision.status !== 'archived') action = 'restored'
         else if (change.kind === 'updated' && revision?.status === 'deprecated' && parent?.status !== 'deprecated') action = 'retired'
         if (!groups.includes(groupOf(action))) continue
+        const owner = change.actor.startsWith('human:') ? change.actor : revision?.author === change.actor ? revision.sponsor : null
+        if (params.member && owner !== params.member) continue
         const { id, path, kind, title, tldr, rev, status } = node.meta
         items.push({
           seq: change.seq,

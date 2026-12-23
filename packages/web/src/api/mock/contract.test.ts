@@ -142,3 +142,17 @@ describe('mock の接続トークン（GET /api/tokens・POST /api/tokens/:id/ow
     expect((error as ApiError).code).toBe('VALIDATION_FAILED')
   })
 })
+
+describe('mock の人での絞り込み（decisions §61）', () => {
+  it('最近の更新とつながりを member で絞ると、その人のものだけになる', async () => {
+    const api = createMockApi()
+    const all = await api.listActivity({ view: 'all', limit: 100 })
+    const mine = await api.listActivity({ view: 'all', limit: 100, member: 'human:synaps' })
+    expect(mine.items.length).toBeGreaterThan(0)
+    expect(mine.items.length).toBeLessThan(all.items.length)
+    const graphAll = await api.graph({})
+    const graphBob = await api.graph({ member: 'human:bob' })
+    expect(graphBob.nodes.length).toBeGreaterThan(0)
+    expect(graphBob.nodes.length).toBeLessThan(graphAll.nodes.length)
+  })
+})

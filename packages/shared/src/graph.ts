@@ -23,6 +23,8 @@ export interface GraphSelection {
   kind?: string
   tags?: readonly string[]
   pathPrefix?: string
+  /** このノードだけ（持ち主での絞り込み）。GraphNode は作者を持たないので、呼ぶ側が id に直して渡す。 */
+  only?: ReadonlySet<string>
   limit: number
 }
 
@@ -54,7 +56,7 @@ export function selectGraph(all: { nodes: readonly GraphNode[]; edges: readonly 
 /**
  * 起点から幅優先で広げる。同じ段の中はパス順にして、何度呼んでも同じ順・同じ切りかたになるようにする
  * （limit で切るのは末尾 = 遠い段から。エージェントが limit を上げて呼び直したとき、前の結果が先頭に残る）。
- * 条件（kind・タグ・パス）に合わないノードは含めず、その先へも広げない。
+ * 条件（kind・タグ・パス・持ち主）に合わないノードは含めず、その先へも広げない。
  */
 function neighborhood(
   root: GraphNode,
@@ -118,6 +120,7 @@ function nodeFilter(selection: GraphSelection): (node: GraphNode) => boolean {
   const prefix = selection.pathPrefix ? trimTrailingSlashes(selection.pathPrefix) : ''
   return (node) => {
     if (node.status === 'archived') return false
+    if (selection.only && !selection.only.has(node.id)) return false
     if (selection.kind && node.kind !== selection.kind) return false
     if (selection.tags && !selection.tags.every((tag) => node.tags.includes(tag))) return false
     if (prefix && node.path !== prefix && !node.path.startsWith(`${prefix}/`)) return false

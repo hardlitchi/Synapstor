@@ -257,6 +257,20 @@ export function resolveActorSponsor(k: CoreKernel, actor: string): Actor | null 
   return null
 }
 
+/**
+ * その人のエージェント（今の接続から）。持ち主の記録（sponsor 列、0017）が無い古い版・ノードを人で絞るときの補い。
+ * 記録のある行には使わない: 接続の持ち主を変えても、過去の版の持ち主は変えない決まりのため（decisions §30）。
+ */
+export function agentsOwnedBy(k: CoreKernel, member: Actor): Actor[] {
+  const known = new Set<Actor>([...k.repos.tokens.list(), ...k.repos.oauth.listActiveGrants(nowIso(k))].map((item) => item.actor))
+  return [...known].filter((actor) => actor.startsWith('agent:') && resolveActorSponsor(k, actor) === member)
+}
+
+/** その人が作ったノード（本人かその人のエージェント。保管済みを除く）の id。 */
+export function ownedNodeIds(k: CoreKernel, member: Actor): Set<string> {
+  return new Set(k.repos.nodes.listOwnedIds(member, [member, ...agentsOwnedBy(k, member)]))
+}
+
 /** 「最近終わった」に出す期間。完了の累計は数えない（引退させるほど減り、増えるだけの数は状況を語らないため。decisions §13）。 */
 const RECENT_DONE_DAYS = 7
 

@@ -112,7 +112,7 @@ export function createMockSimilarity(nodes: () => MockSimilarInput[]) {
       return { items: items.sort((x, y) => y.score - x.score), dismissed: dismissedCount }
     },
 
-    map(dims: 2 | 3, kind?: string): SimilarMapResponse {
+    map(dims: 2 | 3, kind?: string, member?: string): SimilarMapResponse {
       const { live, top } = scored()
       // 近い組を辺にして、つながりの図と同じ力学で並べる（本物は PCA から始めて近傍のばねで整える）
       const edges: GraphEdge[] = []
@@ -129,7 +129,7 @@ export function createMockSimilarity(nodes: () => MockSimilarInput[]) {
         return groups.get(key)!
       }
       const points = live
-        .filter(({ meta }) => (kind ? meta.kind === kind : true))
+        .filter(({ meta }) => (kind ? meta.kind === kind : true) && (member ? (meta.sponsor ?? meta.created_by) === member : true))
         .map(({ meta }) => {
           const p = positions.get(meta.id) ?? { x: 0, y: 0, z: 0 }
           return { node: similarNode(meta), x: p.x / radius, y: p.y / radius, z: dims === 3 ? p.z / radius : 0, cluster: clusterOf(meta.path) }

@@ -5,7 +5,9 @@ import { useRoute, useRouter } from 'vue-router'
 
 import { api } from '@/api'
 import ActivityList from '@/components/activity/ActivityList.vue'
+import MemberFilter from '@/components/common/MemberFilter.vue'
 import { ACTIVITY_GROUP_LABELS } from '@/composables/useFormat'
+import { memberFromQuery } from '@/composables/useMemberQuery'
 
 /**
  * 最近の更新（/activity、decisions §34）。最近の操作を振り返り、そのナレッジへ飛ぶための画面。
@@ -42,6 +44,8 @@ function groupsFromQuery(): ActivityGroup[] {
 
 const view = ref<View>(viewFromQuery())
 const groups = ref<ActivityGroup[]>(groupsFromQuery())
+/** その人か、その人のエージェントの操作だけ（decisions §61）。 */
+const member = ref<string | null>(memberFromQuery(route.query.member))
 const items = ref<ActivityItem[]>([])
 const nextCursor = ref<string | null>(null)
 const loading = ref(false)
@@ -49,30 +53,37 @@ const loadingMore = ref(false)
 const error = ref<string | null>(null)
 const now = ref(Date.now())
 
+// 絞り込みを続けて変えたとき、遅れて届いた前の条件の返事（続きの読み込みも）を混ぜない
+let loadSeq = 0
+
 async function load(): Promise<void> {
+  const seq = ++loadSeq
   loading.value = true
   error.value = null
   now.value = Date.now()
   try {
-    const page = await api().listActivity({ view: view.value, groups: groups.value, limit: view.value === 'node' ? NODE_LIMIT : PAGE_SIZE })
+    const page = await api().listActivity({ view: view.value, groups: groups.value, limit: view.value === 'node' ? NODE_LIMIT : PAGE_SIZE, member: member.value ?? undefined })
+    if (seq !== loadSeq) return
     items.value = page.items
     nextCursor.value = page.next_cursor
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e)
+    if (seq === loadSeq) error.value = e instanceof Error ? e.message : String(e)
   } finally {
-    loading.value = false
+    if (seq === loadSeq) loading.value = false
   }
 }
 
 async function loadMore(): Promise<void> {
   if (!nextCursor.value || loadingMore.value) return
+  const seq = loadSeq
   loadingMore.value = true
   try {
-    const page = await api().listActivity({ view: 'all', groups: groups.value, limit: PAGE_SIZE, cursor: nextCursor.value })
+    const page = await api().listActivity({ view: 'all', groups: groups.value, limit: PAGE_SIZE, cursor: nextCursor.value, member: member.value ?? undefined })
+    if (seq !== loadSeq) return
     items.value = [...items.value, ...page.items]
     nextCursor.value = page.next_cursor
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e)
+    if (seq === loadSeq) error.value = e instanceof Error ? e.message : String(e)
   } finally {
     loadingMore.value = false
   }
@@ -92,12 +103,17 @@ function toggleGroup(group: ActivityGroup): void {
   syncQuery()
 }
 
-function syncQuery(): void {
-  const isDefaultGroups = groups.value.length === DEFAULT_GROUPS.length && DEFAULT_GROUPS.every((g) => groups.value.includes(g))
-  void router.replace({ query: { ...(view.value === 'all' ? { view: 'all' } : {}), ...(isDefaultGroups ? {} : { groups: groups.value.join(',') }) } })
+function setMember(next: string | null): void {
+  member.value = next
+  syncQuery()
 }
 
-watch([view, groups], () => void load())
+function syncQuery(): void {
+  const isDefaultGroups = groups.value.length === DEFAULT_GROUPS.length && DEFAULT_GROUPS.every((g) => groups.value.includes(g))
+  void router.replace({ query: { ...(view.value === 'all' ? { view: 'all' } : {}), ...(isDefaultGroups ? {} : { groups: groups.value.join(',') }), ...(member.value ? { member: member.value } : {}) } })
+}
+
+watch([view, groups, member], () => void load())
 onMounted(() => void load())
 </script>
 
@@ -122,6 +138,7 @@ onMounted(() => void load())
             {{ option.label }}
           </button>
         </div>
+        <MemberFilter :model-value="member" label="操作した人で絞る" @update:model-value="setMember" />
         <div class="groups" role="group" aria-label="操作の種類">
           <button
             v-for="group in ACTIVITY_GROUPS"
@@ -139,7 +156,7 @@ onMounted(() => void load())
 
       <p v-if="error" class="error" role="alert">{{ error }}</p>
       <p v-else-if="loading && items.length === 0" class="note">読み込んでいます…</p>
-      <p v-else-if="items.length === 0" class="note">まだこの種類の操作はありません。</p>
+      <p v-else-if="items.length === 0" class="note">{{ member ? 'この人の、この種類の操作はありません。' : 'まだこの種類の操作はありません。' }}</p>
 
       <ActivityList :items="items" :now="now" />
 

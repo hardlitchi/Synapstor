@@ -8,6 +8,7 @@ import {
   type ActivityAction,
   type ActivityGroup,
   type ActivityItem,
+  type Actor,
   type ListActivityResponse,
   type ListPurgeLogResponse,
   type ListArchiveLogResponse,
@@ -19,6 +20,7 @@ import { decodeCursor, encodeCursor, queryHash } from '../../util/cursor.js'
 import { parseInput, validationFailed } from '../errors.js'
 import type { CoreKernel } from '../kernel.js'
 import { assertPrincipal, pickDefined } from '../helpers.js'
+import { agentsOwnedBy } from './status.js'
 
 /** 完全に消した記録（GET /api/purge-log）。新しい順。 */
 export function listPurgeLog(k: CoreKernel, principal: Principal, query: z.input<typeof ListPurgeLogQuery> = {}): ListPurgeLogResponse {
@@ -39,13 +41,14 @@ export function listActivity(k: CoreKernel, principal: Principal, query: z.input
   const groups = parsed.groups ?? ACTIVITY_GROUPS.filter((group) => group !== 'lease')
   const actions = ACTIVITY_ACTIONS.filter((action) => groups.includes(ACTIVITY_GROUP_OF[action]))
   const limit = parsed.limit ?? 50
-  const hash = queryHash({ activity: true, view, groups: [...groups].sort() })
+  const member = parsed.member as Actor | undefined
+  const hash = queryHash({ activity: true, view, groups: [...groups].sort(), ...(member ? { member } : {}) })
   let beforeSeq: number | undefined
   if (parsed.cursor) {
     if (view !== 'all') throw validationFailed('ノードごとの一覧に続きはありません', [{ path: 'cursor', message: 'cursor needs view=all' }], 'Use view=all to page through every action.')
     beforeSeq = Number(decodeCursor(parsed.cursor, hash))
   }
-  const page = k.repos.changeLog.listActivity({ view, actions, limit, beforeSeq })
+  const page = k.repos.changeLog.listActivity({ view, actions, limit, beforeSeq, ...(member ? { member: { actor: member, agents: agentsOwnedBy(k, member) } } : {}) })
   const items = page.items.map((row): ActivityItem => {
     const fromPath = typeof row.payload?.from_path === 'string' ? row.payload.from_path : undefined
     const isReview = row.action === 'approved' || row.action === 'rejected' || row.action === 'conflicted'

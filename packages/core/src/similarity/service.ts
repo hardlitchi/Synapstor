@@ -284,12 +284,13 @@ export class SimilarityService {
     return { measure: index.measure, model: index.model, items: items.slice(0, options.limit), dismissed: dismissedCount, retired: retiredCount }
   }
 
-  map(options: { measure?: SimilarityMeasure; dims: 2 | 3; kind?: string; tags?: readonly string[]; pathPrefix?: string }): SimilarMapResponse {
+  map(options: { measure?: SimilarityMeasure; dims: 2 | 3; kind?: string; tags?: readonly string[]; pathPrefix?: string; only?: ReadonlySet<string> }): SimilarMapResponse {
     this.refresh()
     const index = this.indexFor(options.measure)
     const coords = index.layout(options.dims)
     const { assign, clusters } = index.clusters((id) => this.entries.get(id)!)
     const accepts = (id: string) => {
+      if (options.only && !options.only.has(id)) return false
       const meta = this.entries.get(id)!.meta
       if (options.kind ? meta.kind !== options.kind : isQuietKind(meta.kind)) return false
       if (options.tags && !options.tags.every((tag) => meta.tags.includes(tag))) return false
@@ -311,6 +312,10 @@ export class SimilarityService {
         cluster: assign[i]! >= 0 ? assign[i]! : null,
       })
     })
+    // まとまりの件数は出している点で数える（絞り込んだのに全体の件数が並ぶと、押しても出てこない点があるように見える）
+    const sizes = new Map<number, number>()
+    for (const { cluster } of points) if (cluster !== null) sizes.set(cluster, (sizes.get(cluster) ?? 0) + 1)
+    const shownClusters = clusters.flatMap((group) => (sizes.has(group.id) ? [{ ...group, size: sizes.get(group.id)! }] : []))
     const shown = new Set(points.map((point) => point.node.id))
     const seen = new Set<string>()
     const links: SimilarMapResponse['links'] = []
@@ -324,7 +329,7 @@ export class SimilarityService {
         links.push({ a, b, score: round3(score), linked: this.linked(a, b) })
       }
     })
-    return { measure: index.measure, model: index.model, dims: options.dims, points, clusters, links }
+    return { measure: index.measure, model: index.model, dims: options.dims, points, clusters: shownClusters, links }
   }
 
   /**

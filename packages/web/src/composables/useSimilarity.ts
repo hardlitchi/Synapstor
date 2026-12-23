@@ -27,7 +27,7 @@ export const nameOfSimilar = (node: Pick<SimilarNode, 'title' | 'path'>) => node
 /** 地図の座標（-1〜1 ほど）を、つながりの図の座標系（±500）に広げる。丸や文字の大きさは画素で決まるので、広さだけ合わせる。 */
 const SPREAD = 420
 
-export function useNearMap(options: { dims: Ref<2 | 3>; kind: Ref<string | null>; measure: Ref<SimilarityMeasure | null>; active: Ref<boolean> }) {
+export function useNearMap(options: { dims: Ref<2 | 3>; kind: Ref<string | null>; member: Ref<string | null>; measure: Ref<SimilarityMeasure | null>; active: Ref<boolean> }) {
   const map = ref<SimilarMapResponse | null>(null)
   const status = ref<SimilarityStatus | null>(null)
   const error = ref<string | null>(null)
@@ -36,23 +36,28 @@ export function useNearMap(options: { dims: Ref<2 | 3>; kind: Ref<string | null>
   const similar = ref<SimilarResponse | null>(null)
   const cluster = ref<number | null>(null)
 
+  let loadSeq = 0
   async function load(): Promise<void> {
     if (!options.active.value) return
+    // 絞り込みを続けて変えたとき、遅れて届いた前の条件の返事で上書きしない
+    const seq = ++loadSeq
     loading.value = true
     try {
       const [nextStatus, nextMap] = await Promise.all([
         api().similarStatus(),
-        api().similarMap({ dims: options.dims.value, ...(options.kind.value ? { kind: options.kind.value } : {}), ...(options.measure.value ? { measure: options.measure.value } : {}) }),
+        api().similarMap({ dims: options.dims.value, ...(options.kind.value ? { kind: options.kind.value } : {}), ...(options.member.value ? { member: options.member.value } : {}), ...(options.measure.value ? { measure: options.measure.value } : {}) }),
       ])
+      if (seq !== loadSeq) return
       status.value = nextStatus
       map.value = nextMap
       error.value = null
+      if (cluster.value !== null && !nextMap.clusters.some((group) => group.id === cluster.value)) cluster.value = null
       if (selectedId.value && !nextMap.points.some((point) => point.node.id === selectedId.value)) selectedId.value = null
       await loadSimilar()
     } catch (e) {
-      error.value = e instanceof Error ? e.message : String(e)
+      if (seq === loadSeq) error.value = e instanceof Error ? e.message : String(e)
     } finally {
-      loading.value = false
+      if (seq === loadSeq) loading.value = false
     }
   }
 
@@ -70,7 +75,7 @@ export function useNearMap(options: { dims: Ref<2 | 3>; kind: Ref<string | null>
     }
   }
 
-  watch([options.dims, options.kind, options.measure, options.active], () => void load())
+  watch([options.dims, options.kind, options.member, options.measure, options.active], () => void load())
   watch(selectedId, () => void loadSimilar())
 
   const visible = computed(() => (map.value?.points ?? []).filter((point) => cluster.value === null || point.cluster === cluster.value))

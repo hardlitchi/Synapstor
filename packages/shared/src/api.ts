@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { UserRoleSchema, type Actor, type Role, type UserRecord, type UserRole } from './actor.js'
+import { HumanActorSchema, UserRoleSchema, type Actor, type Role, type UserRecord, type UserRole } from './actor.js'
 import type { SynapstorErrorShape } from './errors.js'
 import { LIMITS } from './limits.js'
 import { EDGE_TYPES, NODE_STATUSES, TREE_STATUSES, type EdgeType, type Lifecycle, type NodeMeta, type NodeStatus } from './node.js'
@@ -440,6 +440,8 @@ export const GraphQuery = z.object({
   kind: z.string().max(32).optional(),
   tags: csv(z.string().max(LIMITS.tagMaxChars)).optional(),
   path_prefix: z.string().max(LIMITS.pathMaxChars).optional(),
+  /** その人（human:<name>）か、その人のエージェントが作ったノードだけ（decisions §61）。起点は条件に合わなくても残る。 */
+  member: HumanActorSchema.optional(),
   limit: limit(LIMITS.graphNodesWebMax).optional(),
 })
 export type GraphQuery = z.infer<typeof GraphQuery>
@@ -711,6 +713,8 @@ export const ListActivityQuery = z.object({
   view: z.enum(['node', 'all']).optional(),
   /** 束ねた操作の種類（カンマ区切り）。既定は担当（lease）以外すべて。 */
   groups: csv(z.enum(ACTIVITY_GROUPS)).optional(),
+  /** その人（human:<name>）か、その人のエージェントの操作だけ（decisions §61）。view=node ではその人の最新の 1 件になる。 */
+  member: HumanActorSchema.optional(),
 })
 export type ListActivityQuery = z.infer<typeof ListActivityQuery>
 

@@ -1,4 +1,4 @@
-import { isUlid, type EdgeType, type GraphEdge, type GraphNode, type HealthEdgeInput, type HealthLinkTargetInput, type HealthNodeInput, type NodeMeta, type NodeStatus, type NodeWithBody, type Relations } from '@synapstor/shared'
+import { isUlid, type Actor, type EdgeType, type GraphEdge, type GraphNode, type HealthEdgeInput, type HealthLinkTargetInput, type HealthNodeInput, type NodeMeta, type NodeStatus, type NodeWithBody, type Relations } from '@synapstor/shared'
 import type { NodeHeadWrite, NodeRepository, OpenTaskScope } from '../repositories.js'
 import { closestMatches } from '../util/text.js'
 import { changes, nodeFromRow, type NodeRow, type StatementCache } from './rows.js'
@@ -152,6 +152,17 @@ export class SqliteNodeRepository implements NodeRepository {
          ORDER BY n.path, r.type`,
       )
       .all(nodeId) as Array<{ node_id: string; path: string; type: EdgeType }>
+  }
+
+  listOwnedIds(member: Actor, creators: readonly Actor[]): string[] {
+    const rows = this.sql
+      .get(
+        `SELECT id FROM nodes
+         WHERE status <> 'archived'
+           AND (sponsor = ? OR (sponsor IS NULL AND created_by IN (SELECT value FROM json_each(?))))`,
+      )
+      .all(member, JSON.stringify(creators)) as Array<{ id: string }>
+    return rows.map((row) => row.id)
   }
 
   loadLiveGraph(): { nodes: GraphNode[]; edges: GraphEdge[] } {

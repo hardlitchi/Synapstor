@@ -56,14 +56,19 @@ export class SqliteChangeLogRepository implements ChangeLogRepository {
     if (options.actions.length === 0) return { items: [], next_seq: null }
     const marks = options.actions.map(() => '?').join(', ')
     const params: unknown[] = [...options.actions]
+    let where = `action IN (${marks})`
+    if (options.member) {
+      where += ' AND (owner = ? OR (owner IS NULL AND actor IN (SELECT value FROM json_each(?))))'
+      params.push(options.member.actor, JSON.stringify(options.member.agents))
+    }
     let sql: string
     if (options.view === 'node') {
       // ノードごとに条件に合う最新の 1 件。集約したうえでの続き読みはしない（ActivityListOptions の注記）
-      sql = `${ACTIVITY_CTE}, picked AS (SELECT node_id, MAX(seq) AS seq FROM a WHERE action IN (${marks}) GROUP BY node_id)
+      sql = `${ACTIVITY_CTE}, picked AS (SELECT node_id, MAX(seq) AS seq FROM a WHERE ${where} GROUP BY node_id)
         SELECT a.* FROM picked JOIN a ON a.seq = picked.seq ORDER BY a.seq DESC LIMIT ?`
       params.push(options.limit)
     } else {
-      sql = `${ACTIVITY_CTE} SELECT * FROM a WHERE action IN (${marks})${options.beforeSeq !== undefined ? ' AND seq < ?' : ''}
+      sql = `${ACTIVITY_CTE} SELECT * FROM a WHERE ${where}${options.beforeSeq !== undefined ? ' AND seq < ?' : ''}
         ORDER BY seq DESC LIMIT ?`
       if (options.beforeSeq !== undefined) params.push(options.beforeSeq)
       params.push(options.limit + 1)
@@ -108,6 +113,8 @@ function entryFromRow(row: ChangeRow): ChangeEntry {
  * 操作の呼びわけを導く。判定は版の status と親の版の status の比較を正にする（listArchiveLog と同じ考え方）。
  * payload は書き手によって欄が揃っていない（直接の引退は {rev} だけ）ので、lease の印だけを見る。
  * lease は updated の行に限る: created の行にも claim=true の作成で lease が載るが、それは作成として出したい。
+ * owner は操作した人（エージェントならその持ち主）。版の sponsor は版の作者の持ち主なので、作者と操作者が違う行
+ * （承認・却下）では使わない。エージェントで持ち主の記録が無ければ NULL にし、呼ぶ側が今の接続から補う。
  * 承認（approved）は自動マージ（payload.merged）も含めて承認として出し、中身は node の今の状態で見せる。
  */
 const ACTIVITY_CTE = `WITH a AS (
@@ -118,6 +125,10 @@ const ACTIVITY_CTE = `WITH a AS (
       WHEN c.kind = 'updated' AND r.status = 'deprecated' AND COALESCE(p.status, '') <> 'deprecated' THEN 'retired'
       ELSE c.kind
     END AS action,
+    CASE
+      WHEN c.actor LIKE 'human:%' THEN c.actor
+      WHEN r.author = c.actor THEN r.sponsor
+    END AS owner,
     r.id AS r_id, r.rev AS r_rev, r.state AS r_state, r.title AS r_title, r.tldr AS r_tldr, r.message AS r_message,
     r.author AS r_author, r.sponsor AS r_sponsor,
     c.node_id, n.path AS n_path, n.kind AS n_kind, n.title AS n_title, n.tldr AS n_tldr, n.rev AS n_rev, n.status AS n_status
