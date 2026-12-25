@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync, chmodSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync, chmodSync, statSync } from 'node:fs'
 import { userInfo } from 'node:os'
 import { request as httpsRequest } from 'node:https'
 import { dirname, join, resolve } from 'node:path'
@@ -382,9 +382,22 @@ export function backupProject(config: Pick<ResolvedConfig, 'dbPath'>, destPath: 
 /**
  * バックアップのファイルを検査する（PRAGMA integrity_check）。復元の練習で、複製が
  * 読めるだけでなく壊れていないことを確かめるため。問題が無ければ ['ok']。
+ *
+ * 壊れかたがひどいと integrity_check は結果を返さず例外を投げる。壊れたファイルを見つけるための
+ * コマンドなので、それも「検査で分かったこと」として案内の文にする（スタックトレースで終わらせない）。
  */
 export function verifyBackup(path: string): string[] {
-  return withRawDatabase(resolve(path), (db) => integrityCheck(db))
+  const file = resolve(path)
+  // フォルダを開くと「SQLite のドライバを読み込めない」という別の原因の案内になってしまう
+  if (existsSync(file) && !statSync(file).isFile()) throw new CliError(`ファイルではありません: ${file}（バックアップのファイルを指定してください）`)
+  try {
+    return withRawDatabase(file, (db) => integrityCheck(db))
+  } catch (error) {
+    if (error instanceof CliError) throw error
+    throw new CliError(
+      `検査できませんでした。壊れているか、SQLite の DB ではありません（${file}）: ${(error as Error).message}\n  このファイルは復元に使わず、別のバックアップを検査してください。`,
+    )
+  }
 }
 
 /** 未適用のマイグレーション番号。DB がまだ無ければ null（取るべきバックアップも無い）。 */

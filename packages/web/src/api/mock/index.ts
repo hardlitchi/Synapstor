@@ -1241,7 +1241,7 @@ export function createMockApi(): SynapstorApi {
       const remoteOnly = [...FORGE_REPOS]
         .filter((key) => !groups.has(key))
         .map((key) => attach({ repo_key: key, project: null, worktrees: [] }))
-        .filter((r) => r.pulls?.some((p) => p.state === 'open'))
+        .filter((r) => r.forge?.error || r.pulls?.some((p) => p.state === 'open'))
       return delay({ generated_at: new Date().toISOString(), repos, remote_only: params.host ? [] : remoteOnly, forge_configured: true })
     },
 

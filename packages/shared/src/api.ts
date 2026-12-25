@@ -955,8 +955,9 @@ export interface ListWorktreesResponse {
   generated_at: string
   repos: RepoWorkView[]
   /**
-   * repos に入っているのに、まだ作業コピーの報告が無いリポジトリ（PR / MR だけがある）。
-   * 端末で作業していないリポジトリの PR も見落とさないように、作業コピーの束とは分けて返す。
+   * repos に入っているのに、まだ作業コピーの報告が無いリポジトリ。開いている PR / MR があるものと、
+   * フォージから読めなかったもの（forge.error に理由）だけ。
+   * 端末で作業していないリポジトリの PR や、断られた理由も見落とさないように、作業コピーの束とは分けて返す。
    */
   remote_only?: RepoWorkView[]
   /** フォージの取り込みを設定しているか（していなければ画面で案内する）。 */

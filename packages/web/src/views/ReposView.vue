@@ -110,7 +110,8 @@ const matchesMember = (w: WorktreeView): boolean => {
   return w.last_actor === memberFilter.value || agentSponsors.value.get(w.last_actor) === memberFilter.value
 }
 const repos = computed<RepoWorkView[]>(() => {
-  if (filter.value === 'pulls') return allRepos.value.filter((repo) => openPulls(repo).length > 0)
+  // 読めなかったリポジトリも並べる。PR が 0 件なのか読めていないのかを、ここで見分けられるように
+  if (filter.value === 'pulls') return allRepos.value.filter((repo) => openPulls(repo).length > 0 || repo.forge?.error)
   return allRepos.value
     .map((repo) => ({
       ...repo,
@@ -151,7 +152,7 @@ async function refresh(): Promise<void> {
   refreshNote.value = null
   try {
     const result = await api().refreshForge()
-    refreshNote.value = result.failed > 0 ? `${result.repos} 件中 ${result.failed} 件を読めませんでした` : `${result.repos} 件のリポジトリを読み直しました`
+    refreshNote.value = result.failed > 0 ? `${result.repos} 件中 ${result.failed} 件を読めませんでした（理由は「開いている PR」に出ます）` : `${result.repos} 件のリポジトリを読み直しました`
     await load()
   } catch (e) {
     refreshNote.value = e instanceof Error ? e.message : String(e)
@@ -186,7 +187,7 @@ async function markGone(worktree: WorktreeView): Promise<void> {
         <div v-if="data?.forge_configured" class="refresh">
           <button type="button" class="btn btn-ghost" :disabled="refreshing" @click="refresh">{{ refreshing ? '読み直しています…' : 'PR を読み直す' }}</button>
           <span v-if="refreshNote" class="muted" role="status">{{ refreshNote }}</span>
-          <span v-else-if="forgeErrors > 0" class="warn">{{ forgeErrors }} 件のリポジトリで PR を読めていません</span>
+          <span v-else-if="forgeErrors > 0" class="warn">{{ forgeErrors }} 件のリポジトリで PR を読めていません（理由は「開いている PR」に出ます）</span>
         </div>
       </header>
 
@@ -270,7 +271,7 @@ async function markGone(worktree: WorktreeView): Promise<void> {
             </details>
             <p v-if="repo.forge.fetched_at && !repo.forge.error" class="muted small tnum">{{ repo.forge.label }} から {{ formatDateTime(repo.forge.fetched_at) }} に読みました</p>
           </div>
-          <p v-if="repo.worktrees.length === 0" class="muted small">この PR を手もとで扱っている作業コピーの報告はありません。</p>
+          <p v-if="repo.worktrees.length === 0 && openPulls(repo).length > 0" class="muted small">この PR を手もとで扱っている作業コピーの報告はありません。</p>
 
           <ul class="worktrees" role="list">
             <li v-for="worktree in repo.worktrees" :key="worktree.id" class="worktree" :class="{ gone: worktree.gone_at }">

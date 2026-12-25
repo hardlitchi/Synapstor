@@ -166,6 +166,11 @@ export async function runCli(argv: string[], io: CliIo = defaultIo): Promise<num
       io.err(`synapstor: ${(error as Error).message}`)
       return 1
     }
+    // 無い id・権限の不足など、core が理由と次の手を付けて断ったもの。スタックトレースは利用者の助けにならない
+    if (isSynapstorError(error)) {
+      io.err(`synapstor: ${error.message}\n  ${error.hint}`)
+      return 1
+    }
     if ((error as Error).name === 'ConfigError') {
       io.err(`synapstor: 設定の誤り: ${(error as Error).message}`)
       return 1

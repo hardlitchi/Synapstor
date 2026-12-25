@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { createToken, initProject } from './commands.js'
 import { attachFile, listUnreferencedFiles, purgeFile, resolveAttachTarget } from './files.js'
+import { runCli } from './main.js'
 import { loadProjectConfig } from './project.js'
 
 const dirs: string[] = []
@@ -43,6 +44,15 @@ describe('synapstor attach / files', () => {
     expect(existsSync(stored)).toBe(true)
     expect(purgeFile(config, file.id).removedContent).toBe(true)
     expect(existsSync(stored)).toBe(false)
+  })
+
+  it('無い id の purge は、スタックトレースではなく案内を出して 1', async () => {
+    const dir = tempDir()
+    initProject({ dir, humanName: 'synaps', tokenFile: join(dir, '.human-token') })
+    const err: string[] = []
+    const code = await runCli(['files', 'purge', '01ARZ3NDEKTSV4RRFFQ69G5FAV', '--config', join(dir, 'synapstor.config.json')], { out: () => {}, err: (l) => err.push(l) })
+    expect(code).toBe(1)
+    expect(err.join('\n')).toMatch(/^synapstor: ファイル「01ARZ3NDEKTSV4RRFFQ69G5FAV」が見つかりません\n {2}Check the file id/)
   })
 
   it('つなぎ先は環境変数か connect.json から。どちらも無ければ案内付きで止める', () => {

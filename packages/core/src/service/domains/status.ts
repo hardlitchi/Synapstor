@@ -165,8 +165,9 @@ export function listWorktrees(k: CoreKernel, principal: Principal, query: z.inpu
       worktree.pull = worktree.branch ? (mine.find((p) => p.source_branch === worktree.branch) ?? null) : null
     }
   }
-  // PR しか無いリポジトリは、開いている PR があるものだけを出す（閉じたものだけなら静かにしておく）
-  return { generated_at: now, repos, remote_only: remoteOnly.filter((r) => r.pulls?.some((p) => p.state === 'open')), forge_configured: true }
+  // 作業コピーの無いリポジトリは、開いている PR があるものと、読めなかったものだけを出す（閉じたものだけなら静かにしておく）。
+  // 読めなかったものを落とすと、トークンの期限切れや権限の不足の理由がどこにも出ず、「PR が無い」ように見えてしまう
+  return { generated_at: now, repos, remote_only: remoteOnly.filter((r) => r.forge?.error || r.pulls?.some((p) => p.state === 'open')), forge_configured: true }
 }
 
 /** 作業コピーを片付け済みにする（人だけ）。また報告が来たら戻る。 */
