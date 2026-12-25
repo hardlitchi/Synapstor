@@ -1,5 +1,6 @@
 import { onMounted, onUnmounted, ref, watch, type Ref } from 'vue'
 
+import { SECURE_KEYS, secureKeysFor } from '@/render/mermaidConfig'
 import { sanitizeSvg } from './useSanitize'
 
 // vellum frontend/src/composables/useMermaid.ts からコピー（VELLUM.md）。
@@ -19,65 +20,6 @@ import { sanitizeSvg } from './useSanitize'
  * こうしておくと、図が 1 つも無いページでは mermaid が読み込まれず、
  * 最初の表示が速くなります。
  */
-
-/**
- * 図のソース（`%%{init: …}%%` と frontmatter の `config:`）から変えさせない設定。
- * mermaid の `secure` は既定の並びを**置き換える**ので、既定の 6 つ（secure 〜 maxEdges）も並べ直す。
- * mermaid はこの名前を、ディレクティブと frontmatter のどの深さにあっても消す（config.ts の sanitize）。
- *
- * 本文はエージェントも書くので、CSS や書体を差し込める設定は全部ここで止める:
- *   - themeCSS: 任意の CSS がそのまま <style> に入る（position: fixed で画面全体を覆える）
- *   - themeVariables / theme / darkMode / look: 配色・線の描き方をこちらの初期化から外させない。
- *     themeVariables の値は mermaid が文字種で絞るだけで、CSS の値として何でも入る
- *   - fontFamily / altFontFamily と、図ごとの *FontFamily・*Font（sequence・C4・gantt など）:
- *     書体名の欄は CSS の値や style 属性にそのまま入る
- *   - htmlLabels: ラベルを HTML（foreignObject）に戻させない（下の初期化の理由）
- *   - arrowMarkerAbsolute: マーカーを url(<ページの URL>#…) で指させない
- * 図ごとの書体の名前は mermaid 11 / 12 の defaultConfig から拾ったもの。名前が増えたときのために、
- * 実際の defaultConfig からも「書体・CSS」を名に含む設定を足す（secureKeysOf）。
- */
-const SECURE_KEYS = [
-  // mermaid の既定（置き換えるので並べ直す）
-  'secure', 'securityLevel', 'startOnLoad', 'maxTextSize', 'suppressErrorRendering', 'maxEdges',
-  // CSS・配色・書体
-  'themeCSS', 'themeVariables', 'theme', 'darkMode', 'look', 'handDrawnSeed',
-  'fontFamily', 'altFontFamily', 'fontSize', 'fontWeight',
-  'actorFontFamily', 'actorFont', 'noteFontFamily', 'noteFont', 'messageFontFamily', 'messageFont',
-  'taskFontFamily', 'titleFontFamily', 'personFontFamily', 'personFont', 'systemFontFamily', 'systemFont',
-  'containerFontFamily', 'containerFont', 'componentFontFamily', 'componentFont', 'boundaryFontFamily', 'boundaryFont',
-  'sectionFills', 'sectionColours', 'actorColours', 'nodeColors', 'labelStyle', 'numberSectionStyles',
-  // HTML のラベルと、外の URL を指すマーカー
-  'htmlLabels', 'arrowMarkerAbsolute',
-]
-
-/** defaultConfig を辿り、書体・CSS・色を名に含む設定を集める（themeVariables の中は丸ごと止めているので見ない）。 */
-function secureKeysOf(defaults: unknown): string[] {
-  const found = new Set<string>()
-  const walk = (value: unknown, depth: number): void => {
-    if (!value || typeof value !== 'object' || Array.isArray(value) || depth > 4) return
-    for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
-      if (key === 'themeVariables') continue
-      if (/font|css|style|colou?r|fill/i.test(key)) found.add(key)
-      walk(child, depth + 1)
-    }
-  }
-  walk(defaults, 0)
-  return [...found]
-}
-
-/**
- * 図の種類ごとの look を classic に揃える。mermaid 12 は既定を 'neo'（影付き・角の丸い枠・別の線の引き方）に
- * 変え、しかも全体の look ではなく図の種類ごと（flowchart.look など）に既定を持つので、全体の 1 か所では戻らない。
- * Classical の「塗らず影を付けず、線だけ」に合わせるため、defaultConfig で look を持つ種類をすべて classic にする。
- */
-function classicLooks(defaults: unknown): Record<string, { look: 'classic' }> {
-  const out: Record<string, { look: 'classic' }> = {}
-  if (!defaults || typeof defaults !== 'object') return out
-  for (const [key, value] of Object.entries(defaults as Record<string, unknown>)) {
-    if (value && typeof value === 'object' && 'look' in value) out[key] = { look: 'classic' }
-  }
-  return out
-}
 
 /** mermaid の初期化は 1 度だけで済むので、モジュール全体で共有します。 */
 let mermaidReady: Promise<typeof import('mermaid').default> | null = null
@@ -135,17 +77,16 @@ function loadMermaid(): Promise<typeof import('mermaid').default> {
     const text = cssVar('--color-text', '#201f1d')
 
     mermaid.initialize({
-      secure: [...new Set([...SECURE_KEYS, ...secureKeysOf(mermaid.mermaidAPI?.defaultConfig)])],
+      secure: [...SECURE_KEYS],
       startOnLoad: false,
       securityLevel: 'strict',
+      // mermaid 13 は既定で配色を CSS 変数（var(--_l) など）で渡す。値の中身を確かめられない var() は
+      // sanitizeSvg が落とすので（svgStyle.ts の OPAQUE_VALUE）、図が真っ黒になる。値をじかに書かせる
+      output: { cssVariables: false },
       theme: 'base',
-      // ラベルを HTML（foreignObject）ではなく SVG の text で描かせる。
-      // HTML のラベルは DOMPurify の SVG 用の許可リストを通らず、文字ごと消えるため。
-      // 本文から HTML を差し込む道が 1 つ減る、という意味でも安全側。
-      htmlLabels: false,
-      look: 'classic',
-      ...classicLooks(mermaid.mermaidAPI?.defaultConfig),
-      flowchart: { curve: 'basis', htmlLabels: false, look: 'classic' },
+      // ラベルはいつも SVG の text で描かれる（mermaid 13 で HTML のラベルは別のプラグインになり、入れていない）。
+      // HTML のラベルは DOMPurify の SVG 用の許可リストを通らず文字ごと消えるので、そのプラグインは足さない。
+      flowchart: { curve: 'basis' },
       fontFamily: styles.getPropertyValue('--font-body').trim() || 'serif',
       themeVariables: {
         background: cssVar('--color-bg', '#f3f2f2'),
@@ -171,6 +112,17 @@ function loadMermaid(): Promise<typeof import('mermaid').default> {
   return mermaidReady
 }
 
+/**
+ * 図を 1 つ描く。先に設定だけを読ませ、書体や CSS を差し込む設定があれば、その図に限ってその区分ごと止める
+ * （理由は render/mermaidConfig.ts）。parse の結果は mermaid が覚えているので、読み直しにはならない。
+ */
+async function draw(id: string, code: string): Promise<string> {
+  const mermaid = await loadMermaid()
+  const { config } = await mermaid.parse(code)
+  const { svg } = await mermaid.render(id, code, { config: { secure: secureKeysFor(config) } })
+  return svg
+}
+
 /** 図に一意な id を振るための連番。 */
 let renderSeq = 0
 
@@ -180,12 +132,10 @@ let renderSeq = 0
  * 描けなければ例外。mermaid が計測用に body へ足した要素は、失敗しても残さない。
  */
 export async function renderMermaidSvg(code: string): Promise<{ svg: string; id: string }> {
-  const mermaid = await loadMermaid()
   renderSeq += 1
   const id = `mermaid-${renderSeq}`
   try {
-    const { svg } = await mermaid.render(id, code)
-    return { svg: sanitizeSvg(svg), id }
+    return { svg: sanitizeSvg(await draw(id, code)), id }
   } catch (e) {
     document.getElementById(`d${id}`)?.remove()
     document.getElementById(id)?.remove()
@@ -227,11 +177,10 @@ export function useMermaid(source: Ref<string>) {
     renderingFor = code
 
     try {
-      const mermaid = await loadMermaid()
       renderSeq += 1
       renderId = `mermaid-${renderSeq}`
       const thisId = renderId
-      const { svg: rendered } = await mermaid.render(thisId, code)
+      const rendered = await draw(thisId, code)
 
       // 描画中に別のソースへ切り替わっていたら、古い結果は捨てます
       if (renderingFor !== code) return

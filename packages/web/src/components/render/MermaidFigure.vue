@@ -226,14 +226,25 @@ function onFigureKey(event: KeyboardEvent): void {
   max-width: none;
 }
 
-/* 図形は塗らず、線だけで描きます（Classical の方針） */
-.svg :deep(svg .node rect),
-.svg :deep(svg .node polygon),
-.svg :deep(svg .node circle),
-.svg :deep(svg .node path),
-.svg :deep(svg .actor),
+/*
+ * 図形は塗らず、線だけで描きます（Classical の方針）。
+ * mermaid 13 は色を要素の属性に書くので、flowchart・状態・ER などの図形（.node）は useMermaid の themeVariables だけで
+ * この見た目になる。ここで .node を塗り直すと、classDef・style の色が消え、ER の罫線（文字より後に描かれる
+ * 塗り無しの path）が項目の文字を覆う。塗り直すのは、配色の変数がそのままでは届かない図だけにする。
+ */
+.svg :deep(svg .actor:not(text)),
 .svg :deep(svg .labelBox) {
   fill: var(--color-desk) !important;
+  stroke: var(--color-accent) !important;
+  stroke-width: var(--border-hairline) !important;
+}
+/* マインドマップは枝ごとの色を使い、塗らない配色では枠も枝も透明になる */
+.svg :deep(svg .mindmap-node .node-bkg) {
+  fill: var(--color-desk) !important;
+  stroke: var(--color-accent) !important;
+  stroke-width: var(--border-hairline) !important;
+}
+.svg :deep(svg .mindmap-edges path) {
   stroke: var(--color-accent) !important;
   stroke-width: var(--border-hairline) !important;
 }
@@ -241,7 +252,7 @@ function onFigureKey(event: KeyboardEvent): void {
 /* 線と矢印 */
 .svg :deep(svg .edgePath path),
 .svg :deep(svg .flowchart-link),
-.svg :deep(svg line),
+.svg :deep(svg line:not(.mindmap-node line)),
 .svg :deep(svg .messageLine0),
 .svg :deep(svg .messageLine1),
 .svg :deep(svg .loopLine) {
@@ -255,23 +266,18 @@ function onFigureKey(event: KeyboardEvent): void {
   stroke: var(--color-accent) !important;
 }
 
-/* 文字 */
-.svg :deep(svg text),
-.svg :deep(svg .nodeLabel),
-.svg :deep(svg .edgeLabel),
-.svg :deep(svg .messageText),
-.svg :deep(svg .actor tspan) {
-  fill: var(--color-ink) !important;
-  color: var(--color-ink) !important;
+/*
+ * 文字は書体だけを揃える。色は themeVariables の本文の色が届いているので重ねない
+ * （重ねると、classDef の color や、濃い色で塗られる C4 の箱の上の白い文字が読めなくなる）。
+ */
+.svg :deep(svg text) {
   font-family: var(--font-body) !important;
 }
 
-/* 線の上に載るラベルの背景を、地の色で抜きます */
-.svg :deep(svg .edgeLabel),
-.svg :deep(svg .edgeLabel rect),
-.svg :deep(svg .edgeLabel foreignObject div) {
-  background: var(--color-desk) !important;
+/* 線の上に載るラベルの背景を、地の色で抜きます（mermaid 13 が付ける枠線は出さない） */
+.svg :deep(svg .edgeLabel rect) {
   fill: var(--color-desk) !important;
+  stroke: none !important;
 }
 
 .svg :deep(svg .cluster rect) {
