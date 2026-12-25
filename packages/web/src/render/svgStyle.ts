@@ -20,6 +20,9 @@
  *     任意の名前を許すと画面側のアニメーションを差し替えられる）
  * 落とすもの:
  *   - それ以外の at-rule（@import・@font-face・@media など）。mermaid 11 / 12 の出力には無い
+ *
+ * mermaid 13 は配色を <style> ではなく要素の属性に書く（useMermaid の output.cssVariables: false）ので、
+ * ふつうの図には残す規則が無い。柵は、図の種類や版で <style> が戻ってきたときのために残す。
  *   - 宣言のうち、配置を変えるもの（position・inset・top/left/right/bottom・z-index）と、
  *     図の中の要素（url(#…)）以外を指す url() など外の資源を読むもの
  */
@@ -68,6 +71,7 @@ const SAFE_PROPERTY = /^-?[a-z][a-z0-9-]*$/
  * エスケープ（\）・コメント（/*）は、上の関数名の照合を文字のうえですり抜ける書き方になりうる。
  * var() / env() / attr() は、値の中身がここで見えない所（別の宣言・ブラウザ・属性）から来る。
  * mermaid 11 / 12 の出力はどれも使わない（11.17・12.3 の flowchart・sequence で確かめた）。
+ * 13 は既定で var() を使うので、useMermaid で値をじかに書かせている。
  */
 const OPAQUE_VALUE = /\\|\/\*|\b(var|env|attr)\s*\(/i
 

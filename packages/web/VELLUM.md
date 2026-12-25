@@ -15,7 +15,7 @@ decisions §2「コピーして自分で持つ」の記録。共通パッケー�
 | `src/assets/design-system.css` | `frontend/src/assets/design-system.css` | 冒頭のコメントだけ |
 | `src/assets/app.css` | `frontend/src/assets/app.css` | 1〜3 節（外枠・机の部品・`.sheet` と `.prose`）だけを持ってきた。印刷・スライドの節は外した。`.prose` の表・タスクリスト・アラートの見出し・狭い画面の段を足した（vellum では部品の scoped にあったもの）。`.kicker.no-caps` を足した |
 | `design.md` | `design.md`（リポジトリ直下） | 要約して書き直した。金の用途 4 を「まだ送っていない変更」から「あなたの承認待ち」に替えた |
-| `src/composables/useMermaid.ts` | `frontend/src/composables/useMermaid.ts` | `securityLevel: 'loose'` → `'strict'`。`htmlLabels: false`。出力を DOMPurify（SVG の許可リスト）に通す。書体を `--font-body` から読む。描画に失敗したとき mermaid が body に残す要素を片付ける。svg の id を返す（全画面で付け替えるため） |
+| `src/composables/useMermaid.ts` | `frontend/src/composables/useMermaid.ts` | `securityLevel: 'loose'` → `'strict'`。本文から変えさせない設定は `render/mermaidConfig.ts`。出力を DOMPurify（SVG の許可リスト）に通す。書体を `--font-body` から読む。描画に失敗したとき mermaid が body に残す要素を片付ける。svg の id を返す（全画面で付け替えるため） |
 | `src/components/render/MermaidFigure.vue` | `frontend/src/components/editor/MermaidFigure.vue` | 失敗時に原文を出す。図の文字の書体を `--font-body` に。本文・プレビューでは全体が見えるまで縮め（縦は 70vh まで）、押すと全画面（`components/common/ZoomViewer.vue`）で開いてホイール・ドラッグ・ピンチ・キーで拡大・移動（`usePanZoom` / `render/panZoom.ts`）。本文の図はホイールも指も奪わない |
 | `src/composables/useKatex.ts` | `frontend/src/composables/useKatex.ts` | 出力を DOMPurify に通す。`trust: false` を明示 |
 | `src/components/render/MathFigure.vue` | `frontend/src/components/editor/MathFigure.vue` | コメントだけ |

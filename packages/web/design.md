@@ -110,4 +110,5 @@
 
 `v-html` に渡すものは必ず `src/composables/useSanitize.ts`（DOMPurify の許可リスト）を通す。
 本文はエージェントも書くので、vellum の拒否リスト方式は使わない。mermaid は `securityLevel: 'strict'`
-と `htmlLabels: false` で描き、出てきた SVG も DOMPurify に通す。KaTeX は `trust: false`。
+で描き（ラベルは SVG の文字。HTML のラベルのプラグインは入れない）、本文から変えさせない設定は
+`src/render/mermaidConfig.ts` に置く。出てきた SVG も DOMPurify に通す。KaTeX は `trust: false`。
