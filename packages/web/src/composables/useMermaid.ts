@@ -75,6 +75,7 @@ function loadMermaid(): Promise<typeof import('mermaid').default> {
 
     const accent = cssVar('--color-accent', '#b68235')
     const text = cssVar('--color-text', '#201f1d')
+    const background = cssVar('--color-bg', '#f3f2f2')
 
     mermaid.initialize({
       secure: [...SECURE_KEYS],
@@ -89,7 +90,7 @@ function loadMermaid(): Promise<typeof import('mermaid').default> {
       flowchart: { curve: 'basis' },
       fontFamily: styles.getPropertyValue('--font-body').trim() || 'serif',
       themeVariables: {
-        background: cssVar('--color-bg', '#f3f2f2'),
+        background,
         // 図形は塗らず、線だけで描くのが Classical の方針です
         primaryColor: 'transparent',
         secondaryColor: 'transparent',
@@ -102,6 +103,9 @@ function loadMermaid(): Promise<typeof import('mermaid').default> {
         tertiaryBorderColor: accent,
         lineColor: accent,
         textColor: text,
+        // autonumber の番号は、文字色で塗った丸の上に載る。base のままだと番号も文字色になり、
+        // 黒丸だけが並んで読めないので、背景の色で抜く
+        sequenceNumberColor: background,
         fontSize: '14px',
       },
     })
