@@ -272,6 +272,36 @@ describe('コンテナ向け（docs/guide/docker.md）', () => {
     expect(code).toBe(1)
   })
 
+  it('backup --verify は壊れたファイル・DB でないファイルを、スタックトレースではなく案内で知らせる', async () => {
+    const dir = tempDir()
+    const { config } = initProject({ dir, humanName: 'synaps' })
+    const torn = join(dir, 'torn.db')
+    backupProject(config, torn)
+    // 途中のページだけを壊す。ヘッダは正しいので開けるが、integrity_check が結果を返さず例外を投げる
+    const bytes = readFileSync(torn)
+    bytes.fill(0x58, 4096, 4140)
+    writeFileSync(torn, bytes)
+    const notDb = join(dir, 'not.db')
+    writeFileSync(notDb, 'x'.repeat(5000))
+
+    const verify = async (path: string) => {
+      const err: string[] = []
+      const code = await runCli(['backup', '--verify', path], { out: () => {}, err: (l) => err.push(l) })
+      return { code, err: err.join('\n') }
+    }
+    for (const path of [torn, notDb]) {
+      const { code, err } = await verify(path)
+      expect(code).toBe(1)
+      expect(err).toContain(`壊れているか、SQLite の DB ではありません（${path}）`)
+      expect(err).toContain('別のバックアップを検査してください')
+    }
+    expect(await verify(dir)).toEqual({ code: 1, err: expect.stringContaining('ファイルではありません') })
+    // 無いファイルを検査して、空の DB を作ってしまわない
+    const missing = join(dir, 'missing.db')
+    expect(await verify(missing)).toEqual({ code: 1, err: expect.stringContaining('DB がありません') })
+    expect(existsSync(missing)).toBe(false)
+  })
+
   it('migrate --check は DB を書き換えずに未適用を調べ、あれば終了コード 3', async () => {
     const dir = tempDir()
     const { config } = initProject({ dir, humanName: 'synaps' })

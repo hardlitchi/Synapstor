@@ -242,6 +242,29 @@ describe('取り込みとリポジトリの一覧', () => {
     expect(core.dashboardSummary(human).failing_pulls).toBe(1)
   })
 
+  it('作業コピーの無いリポジトリは、読めなかったら PR が無くても理由つきで出し、読めて PR が無ければ出さない', async () => {
+    const routes: Record<string, unknown> = {
+      [`${api}/widget/pulls?state=open`]: { status: 403, body: { message: TOKEN } },
+      [`${api}/widget/pulls?state=closed`]: { status: 403, body: { message: TOKEN } },
+    }
+    const { core, clock } = setup(routes)
+    core.createNode(human, { path: '/projects/widget', kind: 'project', tldr: 'x', repos: ['github.com/example/widget'], body: '# x\n' })
+    await core.forge.syncAll()
+    const refused = core.listWorktrees(human)
+    expect(refused.repos).toEqual([])
+    expect(refused.remote_only).toEqual([
+      expect.objectContaining({ repo_key: 'github.com/example/widget', pulls: [], forge: expect.objectContaining({ error: expect.stringMatching(/トークンが断られました/) }) }),
+    ])
+    expect(JSON.stringify(refused)).not.toContain(TOKEN)
+
+    // トークンを直して読めるようになり、PR が無ければ静かになる
+    clock.advance(60_000)
+    routes[`${api}/widget/pulls?state=open`] = []
+    routes[`${api}/widget/pulls?state=closed`] = []
+    await core.forge.syncAll()
+    expect(core.listWorktrees(human).remote_only).toEqual([])
+  })
+
   it('開いた一覧から消えた PR は閉じ、失敗したら最後に読めた時刻を残して理由を出す（トークンは出さない）', async () => {
     const routes: Record<string, unknown> = {
       [`${api}/widget/pulls?state=open`]: [ghPull(1), ghPull(2)],
