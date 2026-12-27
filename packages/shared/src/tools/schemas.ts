@@ -305,16 +305,23 @@ export const FetchAttachmentInput = z.object({
 // 添付を上げるだけ。本文には書かない（書くのは create_node / propose_mutation。ガバナンスをそちらに一本化するため）。
 // 中身は引数で受けるので小さいものだけ（LIMITS.fileToolUploadMaxBytes）。シェルがあれば `synapstor attach` のほうが速い。
 
-/** base64 の 1 MiB は 4/3 倍の文字数になる。zod の max で復号の前に切る（大きな文字列を復号してから断らないように）。 */
-const UPLOAD_MAX_CHARS = Math.ceil(LIMITS.fileToolUploadMaxBytes / 3) * 4
+/** その大きさの中身を base64 にしたときの文字数（4/3 倍）。 */
+export function base64Chars(bytes: number): number {
+  return Math.ceil(bytes / 3) * 4
+}
+
+/** content の説明。上限は Web の設定で変わる（decisions §62）ので、MCP サーバーがいまの値で作り直して配る。 */
+export function attachContentDescription(maxBytes: number): string {
+  return `File contents (max ${Math.floor((maxBytes / 1024 / 1024) * 10) / 10} MiB). Omit only with from_file_id`
+}
 
 export const AttachFileInput = z.object({
   name: z.string().min(1).max(LIMITS.fileNameMaxChars).describe('File name with extension, e.g. notes.csv. Type is detected from the content'),
   content: z
     .string()
-    .max(UPLOAD_MAX_CHARS)
+    .max(base64Chars(LIMITS.fileToolUploadCeilingMb * 1024 * 1024)) // 設定で上げられる限り。いまの上限は core が見る
     .optional()
-    .describe(`File contents (max ${LIMITS.fileToolUploadMaxBytes / 1024 / 1024} MiB). Omit only with from_file_id`),
+    .describe(attachContentDescription(LIMITS.fileToolUploadMaxBytes)),
   encoding: z.enum(['text', 'base64']).optional().describe('text (UTF-8, default) or base64'),
   from_file_id: z
     .string()

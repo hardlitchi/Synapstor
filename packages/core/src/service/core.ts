@@ -114,6 +114,7 @@ import * as revisions from './domains/revisions.js'
 import * as activity from './domains/activity.js'
 import * as similar from './domains/similar.js'
 import * as pins from './domains/pins.js'
+import * as uploadSettings from './domains/upload-settings.js'
 import * as usage from './domains/usage.js'
 import * as linkCards from './domains/link-cards.js'
 import * as users from './domains/users.js'
@@ -129,7 +130,7 @@ import * as manual from './domains/manual.js'
 import * as health from './domains/health.js'
 import * as briefing from './domains/briefing.js'
 import type { FileStore } from '../files/store.js'
-import type { UploadFileResponse } from '@synapstor/shared'
+import type { UploadFileResponse, UploadSettingsResponse } from '@synapstor/shared'
 import type { MutationInput } from './domains/write.js'
 export type { SynapstorCoreOptions }
 export type { MutationInput }
@@ -354,6 +355,15 @@ export class SynapstorCore {
   /** MCP の attach_file（decisions §40）。置き場（FileStore）は serve が持つので呼び手が渡す。 */
   attachFile(principal: Principal, input: unknown, files: FileStore | null): Promise<UploadFileResponse> {
     return attachments.attachFile(this.k, files, principal, input)
+  }
+
+  /** アップロードの上限（decisions §62）。置き場（FileStore）は serve が持つので呼び手が渡す。 */
+  getUploadSettings(principal: Principal, files: FileStore | null): UploadSettingsResponse {
+    return uploadSettings.getUploadSettings(this.k, files, principal)
+  }
+
+  updateUploadSettings(principal: Principal, input: unknown, files: FileStore | null): UploadSettingsResponse {
+    return uploadSettings.updateUploadSettings(this.k, files, principal, input)
   }
 
   archiveNode(principal: Principal, input: z.input<typeof ArchiveNodeInput>, options: WriteOptions = {}): MutationOutcome {

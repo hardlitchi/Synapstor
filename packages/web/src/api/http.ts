@@ -53,6 +53,7 @@ import type {
   ReviewResult,
   TreeResponse,
   UploadFileResponse,
+  UploadSettingsResponse,
   FileRecord,
   ExportPreview,
   ImportPlan,
@@ -135,6 +136,8 @@ export function createHttpApi(): SynapstorApi {
 
     listSessions: (params = {}) => request<ListSessionsResponse>('GET', `/api/sessions${toQuery({ ...params })}`),
     dashboard: () => request<DashboardSummary>('GET', '/api/dashboard'),
+    uploadSettings: () => request<UploadSettingsResponse>('GET', '/api/settings/uploads'),
+    updateUploadSettings: (body) => request<UploadSettingsResponse>('POST', '/api/settings/uploads', body),
     listPins: () => request<PinsResponse>('GET', '/api/pins'),
     pinNode: (nodeId) => request<PinsResponse>('POST', `/api/pins/${enc(nodeId)}`),
     unpinNode: (nodeId) => request<PinsResponse>('POST', `/api/pins/${enc(nodeId)}/unpin`),

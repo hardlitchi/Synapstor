@@ -23,6 +23,7 @@ import type { Clock } from '../util/clock.js'
 import type { IdGenerator } from '../util/ulid.js'
 import { SNIFF_BYTES, imageSize, sniff } from './sniff.js'
 import { StripError, stripMetadata } from './strip.js'
+import { fileMaxBytes, toolMaxBytes } from './upload-limits.js'
 
 /**
  * =============================================================================
@@ -70,7 +71,8 @@ const TMP_STALE_MS = 60 * 60 * 1000
 
 export class FileStore {
   readonly dir: string
-  readonly maxBytes: number
+  /** 環境変数・設定ファイルで決めた 1 ファイルの上限。Web で決めていないときに使う。 */
+  readonly defaultMaxBytes: number
   readonly quotaBytes: number
   readonly minFreeBytes: number
   readonly allowDownloads: boolean
@@ -84,11 +86,21 @@ export class FileStore {
     options: FileStoreOptions,
   ) {
     this.dir = options.dir
-    this.maxBytes = options.maxBytes ?? LIMITS.fileMaxBytesDefault
+    this.defaultMaxBytes = options.maxBytes ?? LIMITS.fileMaxBytesDefault
     this.quotaBytes = options.quotaBytes ?? LIMITS.filesQuotaBytesDefault
     this.minFreeBytes = options.minFreeBytes ?? LIMITS.filesMinFreeBytesDefault
     this.allowDownloads = options.allowDownloads ?? true
     this.maxConcurrent = options.maxConcurrent ?? 2
+  }
+
+  /** いま効いている 1 ファイルの上限（Web の設定が先、decisions §62）。 */
+  get maxBytes(): number {
+    return fileMaxBytes(this.deps.repos, this.defaultMaxBytes)
+  }
+
+  /** いま効いている MCP の attach_file の上限（復号後）。 */
+  get toolMaxBytes(): number {
+    return toolMaxBytes(this.deps.repos, this.defaultMaxBytes)
   }
 
   private get tmpDir(): string {
@@ -129,7 +141,9 @@ export class FileStore {
   async save(principal: Principal, rawName: string, body: AsyncIterable<Uint8Array>, declaredLength?: number, policy: UploadPolicy = {}): Promise<UploadFileResponse> {
     if (principal.role !== 'human' && principal.role !== 'agent') throw forbidden()
     const name = cleanName(rawName)
-    if (declaredLength !== undefined && declaredLength > this.maxBytes) throw tooLarge(this.maxBytes)
+    // 受けている途中で設定が変わっても、始めたときの上限で通す
+    const maxBytes = this.maxBytes
+    if (declaredLength !== undefined && declaredLength > maxBytes) throw tooLarge(maxBytes)
     // 受ける前は「もう溢れていないか」だけを見る。同じ中身なら容量は増えないので、大きさで断るのは中身を見てから
     this.checkCapacity(0)
     if (policy.agentLimits) this.checkAgentCapacity(principal, 0)
@@ -141,7 +155,7 @@ export class FileStore {
     mkdirSync(this.tmpDir, { recursive: true })
     const tmp = join(this.tmpDir, `${this.deps.newId()}.part`)
     try {
-      const size = await this.receive(body, tmp)
+      const size = await this.receive(body, tmp, maxBytes)
       return await this.commit(principal, name, tmp, size, policy)
     } finally {
       this.active--
@@ -186,13 +200,13 @@ export class FileStore {
   }
 
   /** 本文を tmp に流す。上限を超えたらその場で切る（最後まで受けてから断ると、ディスクを無駄に使うため）。 */
-  private async receive(body: AsyncIterable<Uint8Array>, tmp: string): Promise<number> {
+  private async receive(body: AsyncIterable<Uint8Array>, tmp: string, maxBytes: number): Promise<number> {
     const handle = await open(tmp, 'wx', 0o600)
     let size = 0
     try {
       for await (const chunk of body) {
         size += chunk.length
-        if (size > this.maxBytes) throw tooLarge(this.maxBytes)
+        if (size > maxBytes) throw tooLarge(maxBytes)
         await handle.write(chunk)
       }
     } finally {
@@ -219,7 +233,12 @@ export class FileStore {
     let size = receivedSize
     let sha256: string
     if (sniffed.strip) {
-      // 剥がせる画像は全量を読む（上限は maxBytes。JPEG の寸法は Exif のサムネイルの後ろにあることが多く、先頭だけでは読めない）
+      // 画像は全量をメモリに読むので、1 ファイルの上限を上げても別に抑える（compose は 512MB。decisions §62）
+      if (receivedSize > LIMITS.imageMaxBytes) {
+        const mb = LIMITS.imageMaxBytes / 1024 / 1024
+        throw new SynapstorError('FILE_TOO_LARGE', `画像は ${mb}MB までです`, `Images must be at most ${mb} MB regardless of the per-file limit. Resize or compress it.`)
+      }
+      // 剥がせる画像は全量を読む（JPEG の寸法は Exif のサムネイルの後ろにあることが多く、先頭だけでは読めない）
       let bytes: Uint8Array = await readFile(tmp)
       try {
         bytes = stripMetadata(sniffed.strip, bytes)
@@ -535,7 +554,7 @@ function tooLarge(maxBytes: number): SynapstorError {
   return new SynapstorError(
     'FILE_TOO_LARGE',
     `ファイルが大きすぎます（上限 ${Math.floor(maxBytes / 1024 / 1024)}MB）`,
-    `Files must be at most ${Math.floor(maxBytes / 1024 / 1024)} MB (SYNAPSTOR_FILE_MAX_MB). Compress or split it.`,
+    `Files must be at most ${Math.floor(maxBytes / 1024 / 1024)} MB (a team owner can change this in the web settings). Compress or split it.`,
   )
 }
 

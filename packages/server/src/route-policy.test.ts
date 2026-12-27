@@ -116,6 +116,9 @@ const ROUTE_POLICY: Record<string, Policy> = {
   'GET /api/files/unused': 'auth',
   'POST /api/files/:id/purge': 'human-cookie',
   'GET /api/nodes/:id/files': 'auth',
+  // オーナーだけかどうかは core が見る
+  'GET /api/settings/uploads': 'human-cookie',
+  'POST /api/settings/uploads': 'human-cookie',
   'POST /api/export': 'human-cookie',
   'POST /api/import': 'human-cookie',
   'ALL /api/*': 'fallback',

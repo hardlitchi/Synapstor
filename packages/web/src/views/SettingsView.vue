@@ -19,6 +19,7 @@ import LoginHandoffDialog from '@/components/auth/LoginHandoffDialog.vue'
 import ActorLabel from '@/components/common/ActorLabel.vue'
 import DesignSection from '@/components/settings/DesignSection.vue'
 import TokensSection from '@/components/settings/TokensSection.vue'
+import UploadLimitsSection from '@/components/settings/UploadLimitsSection.vue'
 import { formatDateTime, relativeTime } from '@/composables/useFormat'
 import { handoffButtonLabel } from '@/composables/useLoginHandoff'
 import { passkeyErrorMessage, passkeySupported, usePasskeyRegistration } from '@/composables/usePasskey'
@@ -108,6 +109,7 @@ const EVENT_LABELS: Record<string, string> = {
   'user.suspend': 'メンバーの停止（一括失効）',
   'user.activate': 'メンバーの再開',
   'token.owner_changed': 'トークン所有者の変更',
+  'settings.uploads': 'アップロードの上限の変更',
   ratelimit: '回数の上限',
 }
 
@@ -543,6 +545,8 @@ onMounted(() => {
           </li>
         </ul>
       </section>
+
+      <UploadLimitsSection :is-owner="isOwner" @changed="load" />
 
       <DesignSection />
 

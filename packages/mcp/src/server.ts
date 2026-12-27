@@ -11,6 +11,8 @@ import { readFile } from 'node:fs/promises'
 import { briefingText, type FileStore, type MutationOutcome, type ReportStatusResult, type SessionBriefing, type SynapstorCore } from '@synapstor/core'
 import {
   assertGeminiCompatibleSchema,
+  attachContentDescription,
+  base64Chars,
   CORE_TOOLS,
   FetchAttachmentInput,
   fileMarkdown,
@@ -142,6 +144,13 @@ export function toolDefinitionsFor(core: SynapstorCore, _role: Role): ToolDefini
   return [...coreToolDefinitions(), ...plugin]
 }
 
+/** attach_file の定義を、いま効いている上限（Web の設定、decisions §62）で作り直す。古い上限を見せると、通る大きさを諦めさせるため。 */
+function withUploadLimit(definition: ToolDefinition, maxBytes: number): ToolDefinition {
+  const properties = definition.inputSchema.properties as Record<string, JsonSchema>
+  const content = { ...properties.content, maxLength: base64Chars(maxBytes), description: attachContentDescription(maxBytes) }
+  return { ...definition, inputSchema: { ...definition.inputSchema, properties: { ...properties, content } } }
+}
+
 export function createMcpServer(core: SynapstorCore, principal: Principal, opts: CreateMcpServerOptions = {}): McpServer {
   const server = new McpServer(
     { name: SERVER_NAME, version: SERVER_VERSION },
@@ -151,7 +160,9 @@ export function createMcpServer(core: SynapstorCore, principal: Principal, opts:
   // ツールは McpServer.registerTool を使わず、下の Server に直接ハンドラを置く。registerTool は
   // zod を SDK 側で JSON Schema に変換し、$schema や additionalProperties を付けうるため、
   // shared の toInlineJsonSchema（Gemini 互換を検査済み）の形をそのまま配れない。
-  const definitions = toolDefinitionsFor(core, principal.role).filter((d) => !opts.readOnly || READ_ONLY_TOOLS.has(d.name))
+  const definitions = toolDefinitionsFor(core, principal.role)
+    .filter((d) => !opts.readOnly || READ_ONLY_TOOLS.has(d.name))
+    .map((d) => (d.name === 'attach_file' && opts.files ? withUploadLimit(d, opts.files.toolMaxBytes) : d))
   const allowed = new Set(definitions.map((d) => d.name))
   server.server.setRequestHandler(ListToolsRequestSchema, () => ({
     tools: definitions.map(

@@ -50,7 +50,7 @@
         },
         "content": {
           "type": "string",
-          "maxLength": 1398104,
+          "maxLength": 27962028,
           "description": "File contents (max 1 MiB). Omit only with from_file_id"
         },
         "encoding": {
