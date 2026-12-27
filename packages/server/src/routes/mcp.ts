@@ -2,7 +2,7 @@
 // /api の認証とは別の入口なので、自前で認証する（OAuth のアクセストークンか、静的な接続トークン）。
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import type { FileStore } from '@synapstor/core'
-import { base64Chars, MCP_TEXT_ONLY_HEADER, parseTextOnlyFlag } from '@synapstor/shared'
+import { base64Chars, MCP_TEXT_ONLY_HEADER, parseTextOnlyFlag, SynapstorError } from '@synapstor/shared'
 import type { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 
@@ -11,6 +11,8 @@ import { BODY_LIMIT_BYTES, rateLimitedAuth, type AppContext, type AppEnv } from 
 import { errorBody, unauthenticated } from '../errors.js'
 import { loadCreateMcpServer } from '../mcp-bridge.js'
 import { ACCESS_TOKEN_PREFIX, SCOPE_WRITE } from '../oauth/service.js'
+import { UPLOAD_TICKET_MAX_PENDING } from '../upload-tickets.js'
+import { UPLOAD_PATH } from './upload.js'
 
 /** attach_file の中身のほかに要る分（JSON-RPC の外側・名前・テキストのエスケープの余裕）。 */
 const ENVELOPE_BYTES = 1024 * 1024
@@ -64,6 +66,14 @@ export function mountMcp(app: Hono<AppEnv>, ctx: AppContext, fileStore: FileStor
       // `synapstor hook` が付ける印。セッションの始めかたのラベルにだけ使う（偽っても権限は変わらない）
       viaHook: c.req.header('x-synapstor-hook') === '1',
       files: fileStore,
+      // 中身を引数に載せられないファイルのための、1 回限りの上げ先（decisions §63）。札はこの接続に結び付ける
+      issueUpload: (name) => {
+        const issued = ctx.uploadTickets.issue(auth, name)
+        if (!issued) {
+          throw new SynapstorError('RATE_LIMITED', '使っていないアップロードの札が多すぎます', `At most ${UPLOAD_TICKET_MAX_PENDING} unused upload commands at a time. Run the ones you have, or wait 15 minutes.`, { retry_after_s: 900 })
+        }
+        return { url: new URL(UPLOAD_PATH, ctx.publicUrl ?? new URL(c.req.url).origin).toString(), ...issued }
+      },
       rulesRef: ctx.options.config.rulesRef,
       // 接続ごとのヘッダー（1 / 0）がインスタンスの既定（SYNAPSTOR_MCP_TEXT_ONLY）より勝つ（decisions §54）。
       // 応答の形を変えるだけで権限に関わらないので、誰が付けてもよい。読めない値は無いものとして既定に従う

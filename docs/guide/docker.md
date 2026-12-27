@@ -619,14 +619,14 @@ SYNAPSTOR_DOWNLOAD_PASSWORD=$(openssl rand -base64 18)
 
 ## 12. 添付ファイル
 
-編集画面の「ファイルを添付」・ドラッグ＆ドロップ・貼り付けで、画像・動画・音声・PDF と、ダウンロード専用のファイル（zip・Office・HTML など）を本文に貼れます。エージェントは `synapstor attach <file>`（SYNAPSTOR_TOKEN か `synapstor connect` のトークン）で上げ、MCP の `fetch_attachment` で読みます。設計は decisions §22。
+編集画面の「ファイルを添付」・ドラッグ＆ドロップ・貼り付けで、画像・動画・音声・PDF と、ダウンロード専用のファイル（zip・Office・HTML など）を本文に貼れます。エージェントは `synapstor attach <file>`（SYNAPSTOR_TOKEN か `synapstor connect` のトークン）か、MCP の `attach_file`（名前だけで呼ぶと、手元のファイルを送る `curl` の 1 行が返ります。CLI は要りません）で上げ、`fetch_attachment` で読みます。設計は decisions §22。
 
 - **置き場**: `/data/.synapstor/files/`。上限は `SYNAPSTOR_FILE_MAX_MB`（1 ファイル、既定 50）・`SYNAPSTOR_FILES_QUOTA_MB`（合計、既定 2048）・`SYNAPSTOR_FILES_MIN_FREE_MB`（ディスクの空きの下限、既定 1024）。DB と同じボリュームなので、空きの下限は下げすぎないでください（埋まると SQLite の書き込みが止まります）。
 - **上限を Web で変える**: チームのオーナーは、設定画面（`/settings`）の「アップロードの上限」で 1 ファイルの上限と、エージェントが MCP の `attach_file` で上げる大きさ（既定 1MB、20MB まで）を変えられます。再起動は要りません。ここで決めた値は `SYNAPSTOR_FILE_MAX_MB` より優先され、空欄で保存すると環境変数の値に戻ります。
-- **リバースプロキシ**: 上げる入口 `/api/files` だけ本文の上限を上げます。全体を上げると `/mcp` や `/api` の上限も緩みます。nginx なら:
+- **リバースプロキシ**: 上げる入口 `/api/files`（Web と CLI）と `/oauth/upload`（MCP の `attach_file` が返す `curl`）だけ本文の上限を上げます。全体を上げると `/mcp` や `/api` の上限も緩みます。nginx なら:
 
   ```nginx
-  location = /api/files {
+  location ~ ^/(api/files|oauth/upload)$ {
       client_max_body_size 50m;        # 1 ファイルの上限（Web の設定か SYNAPSTOR_FILE_MAX_MB）に合わせる
       proxy_request_buffering off;     # プロキシで全量を溜めずに流す
       proxy_read_timeout 300s;

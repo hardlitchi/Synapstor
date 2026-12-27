@@ -303,7 +303,8 @@ export const FetchAttachmentInput = z.object({
 
 // --- attach_file（decisions §40） ---------------------------------------------------
 // 添付を上げるだけ。本文には書かない（書くのは create_node / propose_mutation。ガバナンスをそちらに一本化するため）。
-// 中身は引数で受けるので小さいものだけ（LIMITS.fileToolUploadMaxBytes）。シェルがあれば `synapstor attach` のほうが速い。
+// 中身を引数で受けるのは小さいものだけ（LIMITS.fileToolUploadMaxBytes）。モデルは PNG や ZIP の base64 を書き出せないので、
+// 名前だけで呼ばれたら 1 回限りの上げ先を返し、シェルの curl で送ってもらう（decisions §63）。
 
 /** その大きさの中身を base64 にしたときの文字数（4/3 倍）。 */
 export function base64Chars(bytes: number): number {
@@ -312,7 +313,7 @@ export function base64Chars(bytes: number): number {
 
 /** content の説明。上限は Web の設定で変わる（decisions §62）ので、MCP サーバーがいまの値で作り直して配る。 */
 export function attachContentDescription(maxBytes: number): string {
-  return `File contents (max ${Math.floor((maxBytes / 1024 / 1024) * 10) / 10} MiB). Omit only with from_file_id`
+  return `Small contents (max ${Math.floor((maxBytes / 1024 / 1024) * 10) / 10} MiB). Omit to get an upload command`
 }
 
 export const AttachFileInput = z.object({
@@ -410,7 +411,7 @@ export const CORE_TOOLS: Record<CoreToolName, ToolContract> = {
   attach_file: {
     name: 'attach_file',
     description:
-      'Upload a small file and get its /files/<id>/<name> Markdown. Not linked anywhere yet: put it in a body with create_node or propose_mutation (replace_file swaps an old one). With a shell, `synapstor attach <file>` handles big files.',
+      'Upload a file and get its /files/<id>/<name> Markdown. With a shell, send only name: you get a curl command that uploads a local file (PNG, ZIP). Then put the Markdown in a body with create_node or propose_mutation (replace_file swaps an old one).',
     input: AttachFileInput,
   },
 }

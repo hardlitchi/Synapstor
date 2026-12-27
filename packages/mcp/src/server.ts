@@ -95,6 +95,11 @@ export interface CreateMcpServerOptions {
   viaHook?: boolean
   /** 添付ファイルの置き場（fetch_attachment が中身を読む）。無ければ fetch_attachment はメタデータだけを返す。 */
   files?: FileStore | null
+  /**
+   * attach_file を名前だけで呼ばれたときに、1 回限りの上げ先を出す（decisions §63）。HTTP の受け口と接続の情報は
+   * serve が持つので関数で受け取る。無ければ（stdio で直接つないだときなど）content が要る。
+   */
+  issueUpload?: (name: string) => { url: string; ticket: string; expiresAt: Date }
   /** チームの規約への入口（SYNAPSTOR_RULES_REF）。instructions と onboard に 1 行足す。形の検査は normalizeRulesRef（decisions §49）。 */
   rulesRef?: string
   /**
@@ -212,7 +217,13 @@ export function createMcpServer(core: SynapstorCore, principal: Principal, opts:
       }
       if (name in CORE_TOOLS) {
         if (name === 'fetch_attachment') return await fetchAttachment(core, opts.files ?? null, args)
-        if (name === 'attach_file') return attachText(await core.attachFile(principal, args, opts.files ?? null))
+        if (name === 'attach_file') {
+          if (opts.issueUpload && args.content === undefined && args.from_file_id === undefined) {
+            const upload = core.prepareUpload(principal, args, opts.files ?? null)
+            return uploadCommandText(upload, opts.issueUpload(upload.name))
+          }
+          return attachText(await core.attachFile(principal, args, opts.files ?? null))
+        }
         if (name === 'search_index' && (args.mode === 'vector' || args.mode === 'hybrid')) return await searchByContent(core, principal, args)
         return callCoreTool(core, principal, name as CoreToolName, args, {
           vendor: vendor(),
@@ -447,6 +458,23 @@ async function fetchAttachment(core: SynapstorCore, files: FileStore | null, arg
 
 /** fetch_attachment の used by に並べるノードの数。 */
 const USED_BY_SHOWN = 10
+
+/**
+ * 名前だけの attach_file の結果。エージェントがそのまま実行できる 1 行を渡す。二重引用符だけを使うのは、sh・cmd・PowerShell の
+ * どれでも同じに読まれるため。-g は [ ] や { } を含むファイル名を curl に展開させないため。札は structuredContent には入れない
+ * （記録に残る場所を増やさない）。
+ */
+function uploadCommandText(upload: { name: string; max_bytes: number }, issued: { url: string; ticket: string; expiresAt: Date }): CallToolResult {
+  const expires = issued.expiresAt.toISOString()
+  const text = [
+    `not uploaded yet: ${upload.name}. Run this in a shell on the machine that has the file (replace LOCAL_FILE with its path; on Windows use curl.exe):`,
+    `curl -sS -g -T "LOCAL_FILE" -H "Authorization: Bearer ${issued.ticket}" "${issued.url}"`,
+    `Good for one file up to ${Math.floor(upload.max_bytes / 1024 / 1024)} MiB, until ${expires}. If it fails, fix the cause and run the same command again. For more files call attach_file once per file and run the commands one at a time.`,
+    'On success it prints JSON: put its "markdown" in a body with create_node / propose_mutation append, or swap an old file with op replace_file (new_file_id = file.id).',
+    'The ticket is a secret: never write it in a node. No shell? Send content (small files only) or ask a human to upload in the web UI.',
+  ].join('\n')
+  return ok(text, { upload: { name: upload.name, url: issued.url, max_bytes: upload.max_bytes, expires_at: expires } })
+}
 
 /** attach_file の結果。id と記法と次の一手だけを出す（本文にはまだ書いていない、を取り違えないように）。 */
 function attachText(result: UploadFileResponse): CallToolResult {

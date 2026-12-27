@@ -357,6 +357,16 @@ export class SynapstorCore {
     return attachments.attachFile(this.k, files, principal, input)
   }
 
+  /** attach_file を名前だけで呼んだとき（decisions §63）。中身は後から receiveUpload で受ける。札は serve が出す。 */
+  prepareUpload(principal: Principal, input: unknown, files: FileStore | null): { name: string; max_bytes: number } {
+    return attachments.prepareUpload(this.k, files, principal, input)
+  }
+
+  /** 札で送られてきた中身を受ける。 */
+  receiveUpload(principal: Principal, name: string, body: AsyncIterable<Uint8Array>, declaredLength: number | undefined, files: FileStore): Promise<UploadFileResponse> {
+    return attachments.receiveUpload(files, principal, name, body, declaredLength)
+  }
+
   /** アップロードの上限（decisions §62）。置き場（FileStore）は serve が持つので呼び手が渡す。 */
   getUploadSettings(principal: Principal, files: FileStore | null): UploadSettingsResponse {
     return uploadSettings.getUploadSettings(this.k, files, principal)

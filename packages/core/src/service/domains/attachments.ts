@@ -2,7 +2,7 @@
 // 本文には書かない（書くのは create_node / propose_mutation で、ガバナンス・楽観ロック・版をそちらに一本化する）。
 import { AttachFileInput, SynapstorError, base64Chars, type Principal, type UploadFileResponse } from '@synapstor/shared'
 
-import type { FileStore } from '../../files/store.js'
+import { cleanName, type FileStore } from '../../files/store.js'
 import { parseInput, validationFailed } from '../errors.js'
 import { assertPrincipal } from '../helpers.js'
 import type { CoreKernel } from '../kernel.js'
@@ -27,9 +27,7 @@ const SECRET_SCAN_OVERLAP = 16 * 1024
 export async function attachFile(k: CoreKernel, files: FileStore | null, principal: Principal, input: unknown): Promise<UploadFileResponse> {
   assertPrincipal(principal)
   const parsed = parseInput(AttachFileInput, input, 'attach_file')
-  if (!files) {
-    throw new SynapstorError('FORBIDDEN', 'このサーバーでは添付ファイルが無効です', 'Attachments are disabled on this server. Put the content in the node body instead.')
-  }
+  if (!files) throw disabled()
   // 名前も本文の URL と説明に出て版に残る。中身と同じく秘密を断る
   assertNoSecrets('name', parsed.name)
 
@@ -58,12 +56,67 @@ export async function attachFile(k: CoreKernel, files: FileStore | null, princip
   return files.save(principal, parsed.name, once(bytes), bytes.length, { agentLimits: true, reuseSame: true })
 }
 
+/**
+ * 名前だけの attach_file（decisions §63）。中身は MCP の引数でなく、serve が出す札で別に受ける。
+ * 名前の検査と回数の制限はここで済ませ、送り終えてから名前で断ることがないようにする。
+ */
+export function prepareUpload(k: CoreKernel, files: FileStore | null, principal: Principal, input: unknown): { name: string; max_bytes: number } {
+  assertPrincipal(principal)
+  const parsed = parseInput(AttachFileInput, input, 'attach_file')
+  if (!files) throw disabled()
+  assertNoSecrets('name', parsed.name)
+  const name = cleanName(parsed.name)
+  k.limiter?.take(principal.actor)
+  return { name, max_bytes: files.maxBytes }
+}
+
+/** 札で送られてきた中身を受ける。上限は 1 ファイルの上限（ディスクに流すので toolMaxBytes は掛けない）、容量と同時数は attach_file と同じ。 */
+export function receiveUpload(files: FileStore, principal: Principal, name: string, body: AsyncIterable<Uint8Array>, declaredLength?: number): Promise<UploadFileResponse> {
+  assertPrincipal(principal)
+  return files.save(principal, name, rejectSecrets(body), declaredLength, { agentLimits: true, reuseSame: true })
+}
+
+/**
+ * 流しながら秘密を検査する。attach_file の content と同じく「テキストとして読めるなら」見る（NUL か UTF-8 でない並びが出たらやめる）。
+ * 全量を溜めないのは、1 ファイルの上限が GB まで上げられるため。見つけたら投げ、save が書きかけを捨てる。
+ */
+async function* rejectSecrets(body: AsyncIterable<Uint8Array>): AsyncIterable<Uint8Array> {
+  let decoder: TextDecoder | null = new TextDecoder('utf-8', { fatal: true })
+  let pending = ''
+  let first = true
+  const scan = (part: string) => {
+    reportSecrets('content', scanPart(part, first))
+    first = false
+  }
+  for await (const chunk of body) {
+    if (decoder) {
+      try {
+        if (chunk.includes(0)) throw new TypeError('binary')
+        pending += decoder.decode(chunk, { stream: true })
+      } catch {
+        decoder = null
+        pending = ''
+      }
+      while (pending.length >= SECRET_SCAN_CHARS) {
+        scan(pending.slice(0, SECRET_SCAN_CHARS))
+        pending = pending.slice(SECRET_SCAN_CHARS - SECRET_SCAN_OVERLAP)
+      }
+    }
+    yield chunk
+  }
+  if (decoder) scan(pending)
+}
+
+function disabled(): SynapstorError {
+  return new SynapstorError('FORBIDDEN', 'このサーバーでは添付ファイルが無効です', 'Attachments are disabled on this server. Put the content in the node body instead.')
+}
+
 function tooLargeForTool(maxBytes: number): SynapstorError {
   const mib = Math.floor((maxBytes / 1024 / 1024) * 10) / 10
   return new SynapstorError(
     'FILE_TOO_LARGE',
     `attach_file で上げられるのは ${mib}MiB までです`,
-    `attach_file accepts at most ${mib} MiB on this server. With a shell, run \`synapstor attach <file>\`; otherwise ask a human to upload it in the web UI (a team owner can raise the limit in the web settings).`,
+    `attach_file accepts at most ${mib} MiB on this server. With a shell, call attach_file with only name to get an upload command; otherwise ask a human to upload it in the web UI (a team owner can raise the limit in the web settings).`,
   )
 }
 
@@ -94,14 +147,21 @@ function scanSecrets(text: string): ReturnType<typeof findSecrets> {
   if (text.length <= SECRET_SCAN_CHARS) return findSecrets(text)
   for (let start = 0; start < text.length; start += SECRET_SCAN_CHARS - SECRET_SCAN_OVERLAP) {
     const part = text.slice(start, start + SECRET_SCAN_CHARS)
-    const found = findSecrets(part).filter((f) => start === 0 || !part.startsWith(f.match))
+    const found = scanPart(part, start === 0)
     if (found.length > 0) return found
   }
   return []
 }
 
+function scanPart(part: string, first: boolean): ReturnType<typeof findSecrets> {
+  return findSecrets(part).filter((f) => first || !part.startsWith(f.match))
+}
+
 function assertNoSecrets(field: string, text: string): void {
-  const found = scanSecrets(text)
+  reportSecrets(field, scanSecrets(text))
+}
+
+function reportSecrets(field: string, found: ReturnType<typeof findSecrets>): void {
   if (found.length === 0) return
   throw validationFailed(
     '鍵やトークンらしい文字列が含まれています。添付は版と同じく残るので保存しません',

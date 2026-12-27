@@ -38,7 +38,7 @@
   },
   {
     "name": "attach_file",
-    "description": "Upload a small file and get its /files/<id>/<name> Markdown. Not linked anywhere yet: put it in a body with create_node or propose_mutation (replace_file swaps an old one). With a shell, `synapstor attach <file>` handles big files.",
+    "description": "Upload a file and get its /files/<id>/<name> Markdown. With a shell, send only name: you get a curl command that uploads a local file (PNG, ZIP). Then put the Markdown in a body with create_node or propose_mutation (replace_file swaps an old one).",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -51,7 +51,7 @@
         "content": {
           "type": "string",
           "maxLength": 27962028,
-          "description": "File contents (max 1 MiB). Omit only with from_file_id"
+          "description": "Small contents (max 1 MiB). Omit to get an upload command"
         },
         "encoding": {
           "type": "string",

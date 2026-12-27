@@ -511,7 +511,7 @@ export function purgeFileByOwner(
   return result
 }
 
-function cleanName(raw: string): string {
+export function cleanName(raw: string): string {
   const cleaned = String(raw ?? '')
     // 制御文字と双方向の制御（U+202E で拡張子を偽装する）を落とす。区切りは名前の一部にしない
     .replace(/[\u0000-\u001f\u007f‪-‮⁦-⁩]/g, '')

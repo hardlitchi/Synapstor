@@ -34,6 +34,7 @@ import { IpRateLimiter } from './rate-limit.js'
 import { isLoopbackUrl } from './routes/common.js'
 import { SimilarityScheduler } from './similarity.js'
 import { createStaticSite, defaultWebDistDir, type StaticSite } from './static.js'
+import { UploadTicketStore } from './upload-tickets.js'
 
 export type AppEnv = { Variables: { auth: AuthContext } }
 
@@ -84,6 +85,7 @@ export interface AppContext {
   failureLimiter: IpRateLimiter
   rateLimitAudited: Map<string, number>
   connectCodes: ConnectCodeStore
+  uploadTickets: UploadTicketStore
   passkeyLimiter: IpRateLimiter
   handoffLimiter: IpRateLimiter
   tickets: LoginTicketStore
@@ -150,6 +152,7 @@ export function createAppContext(options: AppOptions): AppContext {
   /** 止めたことを auth_events に残した時刻（IP ごと）。総当たりの 1 回ごとに行を足すと、記録そのものが溢れるため。 */
   const rateLimitAudited = new Map<string, number>()
   const connectCodes = new ConnectCodeStore(clockNow)
+  const uploadTickets = new UploadTicketStore(clockNow)
   /** パスキーの入口（チャレンジの発行と検証）。IP あたり 1 分に 20 回。チャレンジをメモリに溜めさせないためにも絞る。 */
   const passkeyLimiter = new IpRateLimiter(20, 60 * 1000, clockNow)
   /**
@@ -355,6 +358,7 @@ export function createAppContext(options: AppOptions): AppContext {
     failureLimiter,
     rateLimitAudited,
     connectCodes,
+    uploadTickets,
     passkeyLimiter,
     handoffLimiter,
     tickets,
