@@ -40,6 +40,7 @@ import { mountProposals } from './routes/proposals.js'
 import { mountRevisions } from './routes/revisions.js'
 import { mountPins } from './routes/pins.js'
 import { mountSettings } from './routes/settings.js'
+import { mountUpload } from './routes/upload.js'
 import { mountUsage } from './routes/usage.js'
 import { mountLinkCards } from './routes/link-cards.js'
 import { mountSimilar } from './routes/similar.js'
@@ -230,6 +231,7 @@ export function createApp(options: AppOptions): SynapstorApp {
   if (fileStore) {
     fileStore.sweepTmp()
     mountFileApi(app, { store: fileStore, core, authenticate: authenticateRequest, recordAudit: ctx.recordAudit })
+    mountUpload(app, ctx, fileStore)
   }
   mountSharing(app, { core, files: fileStore })
   // アップロードの上限（decisions §62）

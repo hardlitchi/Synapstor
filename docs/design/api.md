@@ -244,11 +244,12 @@ Bearer（人のトークンでも）は 403。OAuth のアクセストークン�
 
 ## 添付ファイル（decisions §22）
 
-認証は他の /api と同じ（Bearer か Cookie。Cookie の書き込みは Origin 必須）。OAuth のトークンは /api では 401 なので、claude.ai のコネクタからは上げられない（読むのは MCP の `fetch_attachment`）。
+認証は他の /api と同じ（Bearer か Cookie。Cookie の書き込みは Origin 必須）。OAuth のトークンは /api では 401 なので、claude.ai のコネクタは MCP の `attach_file` で上げる（小さいものは中身を引数で、大きいものは下の `PUT /oauth/upload`）。読むのは `fetch_attachment`。
 
 | メソッドとパス | 説明 |
 | --- | --- |
 | `POST /api/files?name=<名前>` | 本文は生のバイト列（multipart ではない）。201 `UploadFileResponse`（`file`・`url`・本文に貼る `markdown`）。大きすぎ 413 `FILE_TOO_LARGE`、受けない種類・壊れた画像・大きすぎる寸法 415 `UNSUPPORTED_FILE_TYPE`、容量 507 `STORAGE_FULL`、同時に多い 429 |
+| `PUT /oauth/upload` | /api の認証の外。`Authorization: Bearer syu_…`（MCP の `attach_file` を名前だけで呼ぶと出る 1 回限りの札。15 分、1 人 50 枚まで）だけを受ける（decisions §63）。本文は生のバイト列、名前は札に入っている。201 `UploadFileResponse`。断る理由は `POST /api/files` と同じで、加えて札が無効・使用済み・出した接続が取り消し済みなら 401、秘密らしい文字列を含むテキストは 400。失敗した札は期限まで使い直せる |
 | `GET /api/files?ids=<id,...>` | メタデータをまとめて（40 件まで）。purged は出さない |
 | `GET /api/files/:id` | 1 つのメタデータ `{ file }` |
 | `POST /api/files/:id/archive` | 保管（人か上げた本人）。本文からは引き続き見える |

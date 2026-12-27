@@ -31,6 +31,8 @@ const ROUTE_POLICY: Record<string, Policy> = {
   'POST /api/auth/logout': 'public',
   [`GET ${HOOK_SCRIPT_PATH}`]: 'public',
   'POST /oauth/connect': 'public',
+  // /api の認証の外。attach_file が出した 1 回限りの札（Bearer syu_…）だけを受ける（upload-tickets.test.ts）
+  'PUT /oauth/upload': 'public',
   'GET /download': 'public',
   'POST /api/download-source': 'public',
 

@@ -17,10 +17,10 @@ export interface McpServerLike {
   close(): Promise<void>
 }
 
-export type CreateMcpServer = (core: SynapstorCore, principal: Principal, options: { vendor?: string | null; host?: string | null; readOnly?: boolean; viaHook?: boolean; files?: FileStore | null; rulesRef?: string; textOnly?: boolean }) => McpServerLike
+export type CreateMcpServer = (core: SynapstorCore, principal: Principal, options: { vendor?: string | null; host?: string | null; readOnly?: boolean; viaHook?: boolean; files?: FileStore | null; issueUpload?: (name: string) => { url: string; ticket: string; expiresAt: Date }; rulesRef?: string; textOnly?: boolean }) => McpServerLike
 
 export function loadCreateMcpServer(): Promise<CreateMcpServer | null> {
   return Promise.resolve((core, principal, options) =>
-    createMcpServer(core, principal, { vendor: options.vendor ?? undefined, host: options.host ?? undefined, readOnly: options.readOnly, viaHook: options.viaHook, files: options.files ?? null, rulesRef: options.rulesRef, textOnly: options.textOnly }),
+    createMcpServer(core, principal, { vendor: options.vendor ?? undefined, host: options.host ?? undefined, readOnly: options.readOnly, viaHook: options.viaHook, files: options.files ?? null, issueUpload: options.issueUpload, rulesRef: options.rulesRef, textOnly: options.textOnly }),
   )
 }
