@@ -1091,6 +1091,33 @@ export interface DesignsResponse {
   invalid: InvalidDesignView[]
 }
 
+// --- アップロードの上限（decisions §62、0028_instance_settings.sql） ----------------------------------
+
+/** DB に置く形。null は「Web では決めていない」= 環境変数・既定に従う。 */
+export const StoredUploadSettings = z.object({
+  /** 1 ファイルの上限（MB）。どの入口にも掛かる */
+  file_max_mb: z.number().int().min(1).max(LIMITS.fileMaxCeilingMb).nullable(),
+  /** MCP の attach_file の上限（MB、復号後） */
+  tool_max_mb: z.number().int().min(1).max(LIMITS.fileToolUploadCeilingMb).nullable(),
+})
+export type StoredUploadSettings = z.infer<typeof StoredUploadSettings>
+
+/** POST /api/settings/uploads。両方を毎回送る（片方だけだと、2 つの大小の検査を何と比べたかが曖昧になるため）。 */
+export const UpdateUploadSettingsRequest = StoredUploadSettings
+export type UpdateUploadSettingsRequest = StoredUploadSettings
+
+/** GET / POST /api/settings/uploads の応答。 */
+export interface UploadSettingsResponse extends StoredUploadSettings {
+  /** いま効いている値 */
+  effective: { file_max_bytes: number; tool_max_bytes: number }
+  /** Web で決めていないときの値（file は環境変数 SYNAPSTOR_FILE_MAX_MB を含む） */
+  defaults: { file_max_bytes: number; tool_max_bytes: number }
+  /** 決められる限り。file は添付全体の上限も超えない */
+  ceilings: { file_max_mb: number; tool_max_mb: number }
+  updated_by: string | null
+  updated_at: string | null
+}
+
 // --- 読まれ方（decisions §57、0027_node_reads.sql） ---------------------------------------------------
 
 /** 同じ読み手が同じノードを読み直しても数えない間隔。続きのページ・画面の開き直しで水増ししないため。 */

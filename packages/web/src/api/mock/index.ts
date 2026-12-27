@@ -75,6 +75,7 @@ import {
   type FilePurgePlan,
   type FilePurgeRecord,
   ListNodesQuery,
+  type UploadSettingsResponse,
 } from '@synapstor/shared'
 
 import { ApiError } from '../client'
@@ -180,6 +181,16 @@ export function createMockApi(): SynapstorApi {
   const purges: PurgeRecord[] = []
   /** 見本の人のピン（本物の node_pins）。置いた新しい順。 */
   const pinned: Array<{ id: string; at: string }> = []
+  /** 見本のアップロードの上限（本物の instance_settings、decisions §62）。 */
+  let uploads: UploadSettingsResponse = {
+    file_max_mb: null,
+    tool_max_mb: null,
+    effective: { file_max_bytes: LIMITS.fileMaxBytesDefault, tool_max_bytes: LIMITS.fileToolUploadMaxBytes },
+    defaults: { file_max_bytes: LIMITS.fileMaxBytesDefault, tool_max_bytes: LIMITS.fileToolUploadMaxBytes },
+    ceilings: { file_max_mb: LIMITS.fileMaxCeilingMb, tool_max_mb: LIMITS.fileToolUploadCeilingMb },
+    updated_by: null,
+    updated_at: null,
+  }
   const listeners = new Set<(signal: ChangeSignal) => void>()
   /** 見本の読まれ方（本物の node_reads、decisions §57）。 */
   const usage = createMockUsage(state, WEB_ACTOR)
@@ -1259,10 +1270,21 @@ export function createMockApi(): SynapstorApi {
     // --- 添付ファイル（decisions §22） ---
     // 添付。中身は blob: URL で手もとに持つだけ（再読み込みで消える）。種類はブラウザの申告から決めるが、
     // 本物はサーバーが中身から決める（decisions §22）。画面の分岐（415 の理由・保管済み）を試せる程度に留める
+    uploadSettings: () => delay({ ...uploads }),
+    async updateUploadSettings(body) {
+      const file = body.file_max_mb === null ? uploads.defaults.file_max_bytes : body.file_max_mb * 1024 * 1024
+      const tool = body.tool_max_mb === null ? uploads.defaults.tool_max_bytes : body.tool_max_mb * 1024 * 1024
+      if (body.tool_max_mb !== null && tool > file) {
+        fail(400, { code: 'VALIDATION_FAILED', message: 'MCP の上限は、1 ファイルの上限以下にしてください', hint: 'Lower tool_max_mb.' })
+      }
+      uploads = { ...uploads, ...body, effective: { file_max_bytes: file, tool_max_bytes: Math.min(tool, file) }, updated_by: WEB_ACTOR, updated_at: new Date().toISOString() }
+      return delay({ ...uploads })
+    },
+
     async uploadFile(file, name) {
       await delay(null)
-      if (file.size > LIMITS.fileMaxBytesDefault) {
-        fail(413, { code: 'VALIDATION_FAILED', message: `${name} は大きすぎます（上限 ${LIMITS.fileMaxBytesDefault / 1024 / 1024} MB）`, hint: '小さくしてから上げ直してください' })
+      if (file.size > uploads.effective.file_max_bytes) {
+        fail(413, { code: 'VALIDATION_FAILED', message: `${name} は大きすぎます（上限 ${uploads.effective.file_max_bytes / 1024 / 1024} MB）`, hint: '小さくしてから上げ直してください' })
       }
       if (/image\/hei[cf]/i.test(file.type) || /\.hei[cf]$/i.test(name)) {
         fail(415, { code: 'VALIDATION_FAILED', message: `${name} は受け付けない種類です`, hint: 'HEIC は多くのブラウザで表示できません。JPEG か PNG に書き出してから上げてください' })

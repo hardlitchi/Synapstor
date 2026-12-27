@@ -952,6 +952,19 @@ export interface LinkCardRepository {
   referencedMedia(): { images: Set<string>; videos: Set<string> }
 }
 
+/** インスタンスの設定 1 件（0028_instance_settings、decisions §62）。value は JSON の文字列。 */
+export interface InstanceSettingRow {
+  key: string
+  value: string
+  updated_by: string
+  updated_at: string
+}
+
+export interface SettingsRepository {
+  get(key: string): InstanceSettingRow | null
+  set(row: InstanceSettingRow): void
+}
+
 export interface Repositories {
   users: UserRepository
   nodes: NodeRepository
@@ -960,6 +973,7 @@ export interface Repositories {
   embeddings: EmbeddingRepository
   pins: PinRepository
   usage: UsageRepository
+  settings: SettingsRepository
   linkCards: LinkCardRepository
   revisions: RevisionRepository
   search: SearchRepository

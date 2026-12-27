@@ -35,6 +35,7 @@ const CHECKSUMS: Record<string, string> = {
   '0025_link_cards.sql': 'ce67bcfbd12aa9860a64e2428b52ab102c54211fce092d6e67c7546499aa3b31',
   '0026_link_card_images.sql': '47ecf1bfedb1d4c552f1d0030baaf634a76d3b241efac53821549e4652866279',
   '0027_node_reads.sql': 'e7693db3326b17935e3af88c6d8b7673f94256a9d799143d954993512e595218',
+  '0028_instance_settings.sql': '12d6283a94c1f250c72e50472de9ed1fcac8d339b35bbfcdb008d6ce72a1e80c',
 }
 
 // CRLF で checkout されても同じ値になるよう、改行を LF にそろえてから計算する

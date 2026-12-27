@@ -1,6 +1,6 @@
 // MCP の attach_file（decisions §40）。エージェントが小さな添付を上げる・同じ中身で名前を変えた添付を作る。
 // 本文には書かない（書くのは create_node / propose_mutation で、ガバナンス・楽観ロック・版をそちらに一本化する）。
-import { AttachFileInput, LIMITS, SynapstorError, type Principal, type UploadFileResponse } from '@synapstor/shared'
+import { AttachFileInput, SynapstorError, base64Chars, type Principal, type UploadFileResponse } from '@synapstor/shared'
 
 import type { FileStore } from '../../files/store.js'
 import { parseInput, validationFailed } from '../errors.js'
@@ -8,8 +8,21 @@ import { assertPrincipal } from '../helpers.js'
 import type { CoreKernel } from '../kernel.js'
 import { findSecrets, maskSecret } from '../secrets.js'
 
-/** base64 の厳密な形。空白を許すと「改行入りの巨大な文字列」の長さの見積もりがずれ、壊れた入力を黙って読み飛ばすので許さない。 */
-const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/
+const NOT_BASE64 = /[^A-Za-z0-9+/]/
+
+/**
+ * base64 の厳密な形か。空白を許すと「改行入りの巨大な文字列」の長さの見積もりがずれ、壊れた入力を黙って読み飛ばすので許さない。
+ * 1 本の正規表現（4 文字の組の繰り返し）で書かないのは、数 MB で正規表現のスタックが溢れて例外になるため（decisions §62）。
+ */
+function isBase64(content: string): boolean {
+  if (content.length % 4 !== 0) return false
+  const body = content.endsWith('==') ? content.slice(0, -2) : content.endsWith('=') ? content.slice(0, -1) : content
+  return !NOT_BASE64.test(body)
+}
+
+/** 秘密の検査を 1 回に掛ける長さと、切れ目をまたぐ秘密を見落とさないための重なり。 */
+const SECRET_SCAN_CHARS = 1024 * 1024
+const SECRET_SCAN_OVERLAP = 16 * 1024
 
 export async function attachFile(k: CoreKernel, files: FileStore | null, principal: Principal, input: unknown): Promise<UploadFileResponse> {
   assertPrincipal(principal)
@@ -31,14 +44,12 @@ export async function attachFile(k: CoreKernel, files: FileStore | null, princip
   if (parsed.content === undefined || parsed.content === '') {
     throw validationFailed('content がありません', [{ path: 'content', message: 'send the file contents (or from_file_id to rename)' }])
   }
-  const bytes = decode(parsed.content, parsed.encoding ?? 'text')
-  if (bytes.length > LIMITS.fileToolUploadMaxBytes) {
-    throw new SynapstorError(
-      'FILE_TOO_LARGE',
-      `attach_file で上げられるのは ${LIMITS.fileToolUploadMaxBytes / 1024 / 1024}MiB までです`,
-      'Too large for a tool call. With a shell, run `synapstor attach <file>`; otherwise ask a human to upload it in the web UI.',
-    )
-  }
+  const encoding = parsed.encoding ?? 'text'
+  const maxBytes = files.toolMaxBytes
+  // 文字数だけで超えていると分かるものは、復号・検査の前に断る
+  if (parsed.content.length > (encoding === 'base64' ? base64Chars(maxBytes) : maxBytes)) throw tooLargeForTool(maxBytes)
+  const bytes = decode(parsed.content, encoding)
+  if (bytes.length > maxBytes) throw tooLargeForTool(maxBytes)
   // base64 で包んでも秘密のガードを素通りできないよう、エンコードに関係なく「テキストとして読めるなら」検査する
   const text = decodeText(bytes)
   if (text !== null) assertNoSecrets('content', text)
@@ -47,9 +58,18 @@ export async function attachFile(k: CoreKernel, files: FileStore | null, princip
   return files.save(principal, parsed.name, once(bytes), bytes.length, { agentLimits: true, reuseSame: true })
 }
 
+function tooLargeForTool(maxBytes: number): SynapstorError {
+  const mib = Math.floor((maxBytes / 1024 / 1024) * 10) / 10
+  return new SynapstorError(
+    'FILE_TOO_LARGE',
+    `attach_file で上げられるのは ${mib}MiB までです`,
+    `attach_file accepts at most ${mib} MiB on this server. With a shell, run \`synapstor attach <file>\`; otherwise ask a human to upload it in the web UI (a team owner can raise the limit in the web settings).`,
+  )
+}
+
 function decode(content: string, encoding: 'text' | 'base64'): Uint8Array {
   if (encoding === 'text') return new TextEncoder().encode(content)
-  if (!BASE64.test(content)) {
+  if (!isBase64(content)) {
     throw validationFailed('base64 として読めません', [{ path: 'content', message: 'not valid base64 (standard alphabet, padded, no whitespace)' }])
   }
   return Buffer.from(content, 'base64')
@@ -65,8 +85,23 @@ function decodeText(bytes: Uint8Array): string | null {
   }
 }
 
+/**
+ * 大きなテキストは区切って検査する。1 本のまま掛けると、同じ文字種が何 MB も続く中身で正規表現のスタックが溢れるため。
+ * 区切りの先頭にちょうど当たったものは数えない: 語の途中で切れて単語の始まりに見えただけのことがあり、
+ * 本物なら前の区切り（重なりの中）で見つかっている。
+ */
+function scanSecrets(text: string): ReturnType<typeof findSecrets> {
+  if (text.length <= SECRET_SCAN_CHARS) return findSecrets(text)
+  for (let start = 0; start < text.length; start += SECRET_SCAN_CHARS - SECRET_SCAN_OVERLAP) {
+    const part = text.slice(start, start + SECRET_SCAN_CHARS)
+    const found = findSecrets(part).filter((f) => start === 0 || !part.startsWith(f.match))
+    if (found.length > 0) return found
+  }
+  return []
+}
+
 function assertNoSecrets(field: string, text: string): void {
-  const found = findSecrets(text)
+  const found = scanSecrets(text)
   if (found.length === 0) return
   throw validationFailed(
     '鍵やトークンらしい文字列が含まれています。添付は版と同じく残るので保存しません',

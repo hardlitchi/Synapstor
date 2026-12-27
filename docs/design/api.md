@@ -257,6 +257,15 @@ Bearer（人のトークンでも）は 403。OAuth のアクセストークン�
 | `GET /api/nodes/:id/files` | そのノードの head の本文が指す添付 |
 | `GET` / `HEAD /files/:id[/<名前>]` | 中身。名前は飾り。`?download=1` で常に attachment。Range は 1 つの範囲だけ（206 / 416）、ETag は `"<sha256>"` |
 
+### アップロードの上限（decisions §62）
+
+**人の Cookie だけ**（Bearer は人のトークンでも 403）。添付が無効のサーバーでは 403。
+
+| メソッドとパス | 説明 |
+| --- | --- |
+| `GET /api/settings/uploads` | `UploadSettingsResponse`: `file_max_mb`・`tool_max_mb`（Web で決めた値。null は決めていない）、`effective`（いま効いている値、バイト）、`defaults`、`ceilings`（決められる限り、MB）、`updated_by`・`updated_at` |
+| `POST /api/settings/uploads` | オーナーだけ。`UpdateUploadSettingsRequest { file_max_mb, tool_max_mb }`（1 以上の整数か null。両方要る）→ 同じ応答。範囲の外・`tool_max_mb` が 1 ファイルの上限を超えるものは 400。`auth_events` に `settings.uploads` を残す |
+
 ## 共有（書き出し・取り込み、decisions §26）
 
 仕様は [sharing.md](sharing.md)、型の正本は `packages/shared/src/sharing.ts`。**人の Cookie だけ**（Bearer は人のトークンでも 403 `FORBIDDEN`）。Cookie の書き込みなので Origin も要る。MCP には出さない。

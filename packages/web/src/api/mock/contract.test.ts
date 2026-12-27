@@ -2,7 +2,7 @@
 // 見本だけ緑で本物で壊れる、を防ぐ。web から core は import しない（shared だけを見る）。
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_DESIGN_NAME, ERROR_CODES, USAGE_LISTS, HEALTH_RULES, HEALTH_SETTINGS_PATH, NodeMetaSchema, designNameFromPath, parseDesign, RevisionSchema, SessionSchema, UserRecordSchema } from '@synapstor/shared'
+import { DEFAULT_DESIGN_NAME, ERROR_CODES, USAGE_LISTS, HEALTH_RULES, HEALTH_SETTINGS_PATH, NodeMetaSchema, designNameFromPath, parseDesign, RevisionSchema, SessionSchema, StoredUploadSettings, UserRecordSchema } from '@synapstor/shared'
 import { ApiError } from '../client'
 import { createMockApi } from './index'
 
@@ -43,6 +43,18 @@ describe('mock API は shared のスキーマに従う', () => {
     for (const session of dashboard.sessions) expect(SessionSchema.safeParse(session).success, session.title).toBe(true)
     const { items: users } = await api.listUsers()
     for (const user of users) expect(UserRecordSchema.safeParse(user).success, user.actor).toBe(true)
+  })
+})
+
+describe('mock のアップロードの上限（GET / POST /api/settings/uploads）', () => {
+  it('変えると効いている値も変わり、null で既定に戻る。MCP が 1 ファイルを超えると断る', async () => {
+    const api = createMockApi()
+    const before = await api.uploadSettings()
+    expect(StoredUploadSettings.safeParse({ file_max_mb: before.file_max_mb, tool_max_mb: before.tool_max_mb }).success).toBe(true)
+    const saved = await api.updateUploadSettings({ file_max_mb: 100, tool_max_mb: 5 })
+    expect(saved.effective).toEqual({ file_max_bytes: 100 * 1024 * 1024, tool_max_bytes: 5 * 1024 * 1024 })
+    await expect(api.updateUploadSettings({ file_max_mb: 2, tool_max_mb: 5 })).rejects.toBeInstanceOf(ApiError)
+    expect((await api.updateUploadSettings({ file_max_mb: null, tool_max_mb: null })).effective).toEqual(before.effective)
   })
 })
 

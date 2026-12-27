@@ -16,6 +16,7 @@ import { SqliteRevisionRepository } from './revisions.js'
 import { StatementCache } from './rows.js'
 import { SqliteSearchRepository } from './search.js'
 import { SqliteSessionRepository } from './sessions.js'
+import { SqliteSettingsRepository } from './settings.js'
 import { SqliteUsageRepository } from './usage.js'
 import { SqliteTokenRepository } from './tokens.js'
 import { SqliteUserRepository } from './users.js'
@@ -45,6 +46,7 @@ export function createSqliteRepositories(db: SqliteDatabase): SqliteRepositories
     embeddings: new SqliteEmbeddingRepository(sql),
     pins: new SqlitePinRepository(sql),
     usage: new SqliteUsageRepository(sql),
+    settings: new SqliteSettingsRepository(sql),
     linkCards: new SqliteLinkCardRepository(sql),
     revisions: new SqliteRevisionRepository(sql),
     search: new SqliteSearchRepository(sql),

@@ -84,7 +84,9 @@ import type {
   SessionState,
   TreeResponse,
   TreeStatus,
+  UpdateUploadSettingsRequest,
   UploadFileResponse,
+  UploadSettingsResponse,
 } from '@synapstor/shared'
 
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@/composables/webauthn'
@@ -283,6 +285,10 @@ export interface SynapstorApi {
   refreshForge(): Promise<{ repos: number; failed: number }>
   /** 端末をつなぐ 1 回限りのコード（人だけ）。端末で `synapstor connect` に渡す。 */
   createConnectCode(host?: string): Promise<ConnectCodeResponse>
+
+  /** アップロードの上限（decisions §62）。人の Cookie だけ。変えるのはオーナーだけ。 */
+  uploadSettings(): Promise<UploadSettingsResponse>
+  updateUploadSettings(body: UpdateUploadSettingsRequest): Promise<UploadSettingsResponse>
 
   /**
    * 添付を上げる（POST /api/files）。name は元の名前（表示とダウンロードの名前にだけ使われる）。

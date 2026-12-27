@@ -2,7 +2,7 @@
 // /api の認証とは別の入口なので、自前で認証する（OAuth のアクセストークンか、静的な接続トークン）。
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import type { FileStore } from '@synapstor/core'
-import { MCP_TEXT_ONLY_HEADER, parseTextOnlyFlag } from '@synapstor/shared'
+import { base64Chars, MCP_TEXT_ONLY_HEADER, parseTextOnlyFlag } from '@synapstor/shared'
 import type { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 
@@ -12,9 +12,20 @@ import { errorBody, unauthenticated } from '../errors.js'
 import { loadCreateMcpServer } from '../mcp-bridge.js'
 import { ACCESS_TOKEN_PREFIX, SCOPE_WRITE } from '../oauth/service.js'
 
+/** attach_file の中身のほかに要る分（JSON-RPC の外側・名前・テキストのエスケープの余裕）。 */
+const ENVELOPE_BYTES = 1024 * 1024
+
 export function mountMcp(app: Hono<AppEnv>, ctx: AppContext, fileStore: FileStore | null): void {
   const { options, core, peer, oauth, tooManyFailures, countAuthFailure, rejectRemoteHumanToken, afterWrite } = ctx
-  app.use('/mcp', bodyLimit({ maxSize: BODY_LIMIT_BYTES }))
+  // attach_file の上限（Web の設定、decisions §62）を上げたときだけ、その分の本文を受ける。広げるのは認証を通る要求だけ:
+  // 長さを名乗らない本文は bodyLimit が読み切るまでメモリに溜めるので、認証の前の相手には元の上限のままにする
+  app.use('/mcp', (c, next) => {
+    const wanted = mcpBodyLimit()
+    const maxSize = wanted > BODY_LIMIT_BYTES && authenticateMcp(c.req.header('authorization')) ? wanted : BODY_LIMIT_BYTES
+    // onError を渡さないと HTTPException が app 全体の onError で 500 になり、大きすぎたことが相手に伝わらない
+    const onError = () => c.json(jsonRpcError(-32000, `Payload Too Large: the request body must not exceed ${maxSize} bytes. Upload large files with \`synapstor attach\` or the web UI.`), 413)
+    return bodyLimit({ maxSize, onError })(c, next)
+  })
   app.all('/mcp', async (c) => {
     const info = peer(c)
     // MCP は Bearer だけ。Cookie を受けると、ブラウザで開いている別サイトから叩かれうるため
@@ -58,7 +69,7 @@ export function mountMcp(app: Hono<AppEnv>, ctx: AppContext, fileStore: FileStor
       // 応答の形を変えるだけで権限に関わらないので、誰が付けてもよい。読めない値は無いものとして既定に従う
       textOnly: parseTextOnlyFlag(c.req.header(MCP_TEXT_ONLY_HEADER)) ?? ctx.options.config.mcpTextOnly === true,
     })
-    const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })
+    const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true, maxRequestBodySize: mcpBodyLimit() })
     try {
       await server.connect(transport)
       const response = await transport.handleRequest(c.req.raw)
@@ -68,6 +79,11 @@ export function mountMcp(app: Hono<AppEnv>, ctx: AppContext, fileStore: FileStor
       void server.close().catch(() => undefined)
     }
   })
+
+  /** いまの attach_file の上限の中身が収まる本文の大きさ。元の上限よりは下げない（ほかのツールの本文のため）。 */
+  function mcpBodyLimit(): number {
+    return Math.max(BODY_LIMIT_BYTES, fileStore ? base64Chars(fileStore.toolMaxBytes) + ENVELOPE_BYTES : 0)
+  }
 
   /** /mcp の Bearer: OAuth のアクセストークン（syn_at_）か、静的な接続トークン（syn_）。 */
   function authenticateMcp(header: string | undefined): AuthContext | null {

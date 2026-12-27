@@ -89,10 +89,18 @@ export const LIMITS = {
   fileTextToolMaxChars: 20000,
   fileNameMaxChars: 200,
   /**
-   * MCP の attach_file（decisions §40）が受ける大きさ（復号後）。/mcp の本文の上限（4MB）に base64 で収まり、
+   * MCP の attach_file（decisions §40）が受ける大きさ（復号後）の既定。Web の設定で変えられる（decisions §62）。/mcp の本文の上限（4MB）に base64 で収まり、
    * モデルが書ける量より十分大きい値。これより大きいものはシェルの `synapstor attach` で上げる。
    */
   fileToolUploadMaxBytes: 1024 * 1024,
+  /**
+   * Web の設定（decisions §62）で上げられる限り（MB）。attach_file は中身を JSON の文字列で受け、復号・検査の間は
+   * 何重にもメモリに載るので低くする（compose は 512MB）。1 ファイルのほうは流して受けるので、ディスクと通信の都合だけ。
+   */
+  fileToolUploadCeilingMb: 20,
+  fileMaxCeilingMb: 1024,
+  /** メタデータを剥がす画像（JPEG・PNG・WebP）の大きさ。剥がす間は全量がメモリに載るので、1 ファイルの上限とは別に抑える。 */
+  imageMaxBytes: 100 * 1024 * 1024,
   /** エージェント 1 人が上げた添付の合計の上限（全体の上限に対する割合）。1 つのエージェントで全体を埋めないように。 */
   filesAgentShare: 0.1,
   /** 全体がこの割合を超えたら、エージェントからの上げは断る（残りは人の分。人の Web の上げまで止めないように）。 */

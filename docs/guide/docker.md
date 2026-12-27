@@ -64,7 +64,7 @@ docker compose up -d
 | `SYNAPSTOR_RULES_REF` | （なし） | チームの規約への入口にするノードの path（例 `/ops/agent-protocol`）。書くと MCP の `instructions` の末尾近くと onboard プロンプトに `Team rules: fetch_node <path> max_chars=1800 (start card first).` の 1 行が足され、小型モデルでも規約にたどり着ける。空なら何も足さず従来と同じ。先頭が `/` で、空白・制御文字・`..` を含まない 64 字以内。不正な値は警告して無視する（起動は止めない）。`instructions` は 1,200 字の上限があるので、足して超えるときは `describe_schema` の行など補足の文を削って収める（decisions §49）。このノードの `<!-- brief:start -->`〜`<!-- brief:end -->` は、`report_status` の開始の応答（ブリーフィング）にも載る（decisions §51） |
 | `SYNAPSTOR_MCP_TEXT_ONLY` | `false` | `true` にすると、MCP のツールの成功した結果から `structuredContent`（JSON の写し）を省き、`content` の text だけを返す。`structuredContent` があるとそちらをモデルに見せるクライアント（Claude Code など）では、短く組んだ text の代わりにノードのメタ一式が毎回載るため、読むたびのトークンが減る。text だけで次の操作に進める作りなので手順は欠けない。失敗の結果は今のまま。`structuredContent` を機械で読むスクリプト・連携があるなら `false` のまま（decisions §53）。接続ごとにはヘッダー `X-Synapstor-Text-Only: 1`（または `0`）で上書きできる（stdio の中継は `synapstor mcp --text-only on\|off`、decisions §54） |
 | `SYNAPSTOR_LINK_CARDS_DENY_HOSTS` | （空） | リンクカードで読みに行かないホスト名（カンマ区切り、サブドメインも）。公開 URL のホストは自動で入る。VPS・自宅の DDNS 名などを並べる |
-| `SYNAPSTOR_FILE_MAX_MB` | `50` | 添付ファイル 1 つの上限（MB）。プロキシの `client_max_body_size` も合わせる（[§12](#12-添付ファイル)） |
+| `SYNAPSTOR_FILE_MAX_MB` | `50` | 添付ファイル 1 つの上限（MB）の既定。Web の設定で決めた値があればそちらが効く。プロキシの `client_max_body_size` も合わせる（[§12](#12-添付ファイル)） |
 | `SYNAPSTOR_FILES_QUOTA_MB` | `2048` | 添付ファイルの合計の上限（MB。同じ中身は 1 回だけ数える） |
 | `SYNAPSTOR_FILES_MIN_FREE_MB` | `1024` | `/data` の空きがこれを切ったら添付を受けない（MB） |
 | `SYNAPSTOR_FILES_ALLOW_DOWNLOADS` | `on` | 画像・動画・音声・PDF 以外（zip・Office・HTML など）をダウンロード専用で受ける |
@@ -622,17 +622,20 @@ SYNAPSTOR_DOWNLOAD_PASSWORD=$(openssl rand -base64 18)
 編集画面の「ファイルを添付」・ドラッグ＆ドロップ・貼り付けで、画像・動画・音声・PDF と、ダウンロード専用のファイル（zip・Office・HTML など）を本文に貼れます。エージェントは `synapstor attach <file>`（SYNAPSTOR_TOKEN か `synapstor connect` のトークン）で上げ、MCP の `fetch_attachment` で読みます。設計は decisions §22。
 
 - **置き場**: `/data/.synapstor/files/`。上限は `SYNAPSTOR_FILE_MAX_MB`（1 ファイル、既定 50）・`SYNAPSTOR_FILES_QUOTA_MB`（合計、既定 2048）・`SYNAPSTOR_FILES_MIN_FREE_MB`（ディスクの空きの下限、既定 1024）。DB と同じボリュームなので、空きの下限は下げすぎないでください（埋まると SQLite の書き込みが止まります）。
+- **上限を Web で変える**: チームのオーナーは、設定画面（`/settings`）の「アップロードの上限」で 1 ファイルの上限と、エージェントが MCP の `attach_file` で上げる大きさ（既定 1MB、20MB まで）を変えられます。再起動は要りません。ここで決めた値は `SYNAPSTOR_FILE_MAX_MB` より優先され、空欄で保存すると環境変数の値に戻ります。
 - **リバースプロキシ**: 上げる入口 `/api/files` だけ本文の上限を上げます。全体を上げると `/mcp` や `/api` の上限も緩みます。nginx なら:
 
   ```nginx
   location = /api/files {
-      client_max_body_size 50m;        # SYNAPSTOR_FILE_MAX_MB に合わせる
+      client_max_body_size 50m;        # 1 ファイルの上限（Web の設定か SYNAPSTOR_FILE_MAX_MB）に合わせる
       proxy_request_buffering off;     # プロキシで全量を溜めずに流す
       proxy_read_timeout 300s;
       proxy_send_timeout 300s;
       proxy_pass https://synapstor-upstream;   # ほかの location と同じ上流（mTLS の設定も同じ）
   }
   ```
+
+  MCP の上限を 3MB 以上に上げたときは、`/mcp` の `client_max_body_size` も「上限 × 1.4 + 1MB」以上にします（中身を base64 で送るため。10MB なら 15m）。MeshConsole を前に置いているなら、サイトの「最大ボディサイズ」（既定 50M）が両方に掛かります。
 
   インターネットを渡る上流 mTLS の構成では大きな動画は遅いので、1 ファイルの上限は小さめのままをおすすめします。
 - **位置情報**: JPEG・PNG・WebP は上げるときに位置情報などを消します（JPEG の向きは残します）。それ以外（GIF・AVIF・動画・音声・PDF・ダウンロード専用のファイル）は上げたままの中身を保存するので、画面に注意が出ます。iPhone の HEIC は受け付けません（設定 → カメラ → フォーマット →「互換性優先」か、JPEG で書き出す）。
