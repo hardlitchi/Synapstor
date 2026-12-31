@@ -20,7 +20,7 @@
   "dependencies": {
     "@synapstor/markdown-core": "*",
     "@synapstor/shared": "*",
-    "katex": "^0.19.1",
+    "katex": "^0.19.4",
     "zod": "^4.6.7"
   },
   "files": [
